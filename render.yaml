@@ -5,6 +5,7 @@ services:
     runtime: docker
     plan: starter
     region: singapore
+    branch: main
     healthCheckPath: /healthz
     disk:
       name: shop-data
