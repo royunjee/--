@@ -1,0 +1,13 @@
+[server]
+# 사파리 등 기본 브라우저가 자동으로 열리지 않게 함 (launch.sh가 크롬으로 연다)
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#f97316"
+backgroundColor = "#f8fafc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0f172a"
+font = "sans serif"

@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block body %}<div class="card"><h2>🧾 실행 기록 (최근 300개)</h2>
+<table><tr><th>시각</th><th>단계</th><th>동작</th><th>상품</th><th>내용</th></tr>
+{% for l in logs %}<tr><td>{{ l.ts }}</td><td class="{{ 'bad' if l.level=='ERROR' else '' }}">{{ l.level }}</td><td>{{ l.action }}</td><td>{{ l.sku }}</td><td>{{ l.message }}</td></tr>{% endfor %}
+</table></div>{% endblock %}

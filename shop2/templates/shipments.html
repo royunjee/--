@@ -1,0 +1,33 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-top:4px solid #f97316">
+ <h2>🚚 대량발주 · 배송 · 취소 상황판</h2>
+ <p class="muted">차이나꾹 · 아이엠스피드 · 국내 도매 · 알리 주문을 한곳에서 관리해요. <b>직접 입력한 마지막 확인 정보</b>이며 실시간 배송·취소 승인 결과는 아닙니다.</p>
+ <div class="kpi" style="flex-wrap:wrap"><div>발주 건수<b>{{ stats.orders }}건</b></div><div>주문 수량<b>{{ stats.ordered }}개</b></div><div>발송 수량<b>{{ stats.shipped }}개</b></div><div>실제 입고<b>{{ stats.received }}개</b></div></div>
+ <div class="kpi" style="flex-wrap:wrap;margin-top:9px"><div>미발송 잔량<b>{{ stats.not_shipped }}개</b></div><div>배송 중 잔량<b>{{ stats.in_transit }}개</b></div><div>박스 수<b>{{ stats.boxes }}개</b></div><div>취소 확인 필요<b>{{ stats.cancel_check }}건</b></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer" data-noframe="1">차이나꾹 주문 확인 ↗</a><a class="btn gray" href="https://imspeed.kr/" target="_blank" rel="noopener noreferrer" data-noframe="1">아이엠스피드 ↗</a><a class="btn gray" href="/hub/china">차이나꾹 상황실</a></div>
+</div>
+<div class="card"><h2>📋 상품·주문별 배송 위치</h2>
+ <form method="get" action="/shipments" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+ <div style="min-width:150px"><label>공급처</label><select name="supplier"><option>전체</option>{% for x in suppliers %}<option {% if supplier==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+ <div style="min-width:150px"><label>배송 단계</label><select name="stage"><option>전체</option>{% for x in stages %}<option {% if stage==x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+ <div style="flex:1;min-width:180px"><label>상품·주문번호·송장 검색</label><input name="q" value="{{ q }}" placeholder="상품명 또는 주문번호"></div><button class="btn" type="submit">조회</button><a class="btn gray" href="/shipments">전체 보기</a>
+ </form>
+ <div style="overflow-x:auto;margin-top:14px"><table><thead><tr><th>상품 / 공급처</th><th>주문번호</th><th>수량 (주문/발송/입고)</th><th>진행 위치</th><th>취소 상태</th><th>마지막 확인</th><th>수정</th></tr></thead><tbody>
+ {% for r in rows %}<tr><td><b>{{ r.product_name }}</b><div class="muted">{{ r.supplier }} · {{ r.product_code }}</div></td><td>{{ r.order_no }}<div class="muted">송장 {{ r.tracking_no or '미입력' }}</div></td><td><b>{{ r.ordered_qty }}/{{ r.shipped_qty }}/{{ r.received_qty }}</b><div class="muted">잔여 {{ r.ordered_qty-r.shipped_qty }} · 박스 {{ r.boxes }}</div></td><td>{{ r.stage }}</td><td>{{ r.cancel_status }}</td><td>{{ r.checked_at or '미확인' }}</td><td><button class="btn gray" type="button" onclick="editRow({{ r|tojson }})">수정</button></td></tr>{% else %}<tr><td colspan="7" class="muted">저장된 주문이 없어요. 아래에서 등록하면 여기 표시됩니다.</td></tr>{% endfor %}
+ </tbody></table></div>
+</div>
+<div class="card" id="order-form"><h2>➕ 발주·배송 상태 기록 <small id="edit-tip" class="muted">신규 등록</small></h2>
+ <form method="post" action="/shipments/save" id="ship-form"><input type="hidden" name="row_id" id="row_id">
+ <div class="grid2"><div><label>공급처 *</label><select name="supplier" id="supplier">{% for x in suppliers %}<option>{{ x }}</option>{% endfor %}</select></div><div><label>주문번호 *</label><input name="order_no" id="order_no" required placeholder="차이나꾹 신청번호"></div><div><label>상품명 *</label><input name="product_name" id="product_name" required placeholder="예: 부츠컷 요가복"></div><div><label>상품코드 / 옵션</label><input name="product_code" id="product_code" placeholder="예: 922817204711 / 블랙 M"></div>
+ <div><label>주문 수량 *</label><input type="number" min="1" name="ordered_qty" id="ordered_qty" value="1" required></div><div><label>발송 수량</label><input type="number" min="0" name="shipped_qty" id="shipped_qty" value="0" required></div><div><label>입고 수량</label><input type="number" min="0" name="received_qty" id="received_qty" value="0" required></div><div><label>박스 수</label><input type="number" min="0" name="boxes" id="boxes" value="0"></div><div><label>총중량(kg)</label><input type="number" min="0" step="0.01" name="total_weight_kg" id="total_weight_kg" value="0"></div><div><label>배송 단계</label><select name="stage" id="stage">{% for x in stages %}<option>{{ x }}</option>{% endfor %}</select></div><div><label>취소 진행 상태</label><select name="cancel_status" id="cancel_status">{% for x in cancellations %}<option>{{ x }}</option>{% endfor %}</select></div><div><label>송장번호</label><input name="tracking_no" id="tracking_no" placeholder="중국 또는 국내 송장"></div><div><label>업체 상태를 확인한 시각</label><input name="checked_at" id="checked_at" placeholder="2026-11-22 17:00"></div><div><label>메모 / 지연 사유 / 취소 문의 결과</label><input name="note" id="note" placeholder="예: 중국 판매자 발송 전"></div></div>
+ <p class="muted">취소 상태는 직접 기록하는 메모예요. 실제 취소 가능 여부는 공급처에 확인해야 하며, 이 화면에서는 취소·환불 요청이 전송되지 않습니다.</p>
+ <div style="display:flex;gap:9px"><button class="btn" type="submit">💾 배송 현황 저장</button><button class="btn gray" type="button" onclick="location.href='/shipments#order-form'">새 주문 입력</button></div>
+ </form>
+</div>
+<details class="card"><summary style="cursor:pointer;font-weight:700">📥 대량 발주 복사·붙여넣기 (한 번에 최대 300행)</summary>
+<p class="muted">엑셀에서 CSV 형태로 저장한 내용을 붙여넣으세요. 순서: 공급처,주문번호,상품명,주문수량,발송수량,입고수량,상품코드,배송상태,취소상태,송장번호,박스수,중량. 동일 주문·상품코드는 중복 저장되지 않습니다.</p>
+<form method="post" action="/shipments/bulk"><textarea rows="5" name="rows" required placeholder="차이나꾹,20261122001,요가복,50,20,0,922817204711,중국 내 배송,업체 확인 필요,,2,4.5"></textarea><button class="btn" type="submit">📋 대량 등록</button></form></details>
+<script>
+function editRow(r){let keys=['row_id','supplier','order_no','product_name','product_code','ordered_qty','shipped_qty','received_qty','boxes','total_weight_kg','stage','cancel_status','tracking_no','checked_at','note']; for(let k of keys){let el=document.getElementById(k);if(el)el.value=r[k==='row_id'?'id':k] ?? '';}document.getElementById('edit-tip').textContent='주문 수정 #'+r.id;document.getElementById('order-form').scrollIntoView({behavior:'smooth'});}
+</script>
+{% endblock %}

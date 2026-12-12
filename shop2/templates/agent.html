@@ -1,0 +1,318 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.ag-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ag-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:13px;font-weight:700;background:#e2e8f0;color:#334155}
+.ag-badge.ok{background:#dcfce7;color:#166534}.ag-badge.bad{background:#fee2e2;color:#991b1b}
+.ag-wrap{display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;height:calc(100vh - 230px);min-height:520px}
+.ag-list{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:10px;overflow:auto}
+.ag-list .it{display:flex;gap:4px;align-items:center;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}
+.ag-list .it span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ag-list .it:hover{background:#f1f5f9}.ag-list .it.on{background:#dbeafe;color:#1d4ed8;font-weight:700}
+.ag-list .it button{border:0;background:none;color:#94a3b8;cursor:pointer;visibility:hidden}.ag-list .it:hover button{visibility:visible}
+.ag-chat{background:#fff;border:1px solid #e2e8f0;border-radius:16px;display:flex;flex-direction:column;min-width:0}
+.ag-msgs{flex:1;overflow:auto;padding:18px 20px}
+.ag-m{max-width:760px;margin:0 auto 12px;display:flex}
+.ag-m.user{justify-content:flex-end}
+.ag-b{padding:11px 15px;border-radius:14px;line-height:1.65;white-space:pre-wrap;word-break:break-word;font-size:15px}
+.ag-m.user .ag-b{background:#0f172a;color:#fff;border-bottom-right-radius:4px}
+.ag-m.ai .ag-b{background:#f8fafc;border:1px solid #e2e8f0;border-bottom-left-radius:4px}
+.ag-m.sys .ag-b{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:14px}
+.ag-b a{color:#2563eb;font-weight:700}
+.ag-step{max-width:760px;margin:0 auto 6px;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;background:#fff}
+.ag-step summary{padding:7px 11px;cursor:pointer;display:flex;gap:8px;align-items:center;list-style:none}
+.ag-step summary::-webkit-details-marker{display:none}
+.ag-step .ar{color:#64748b;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ag-step pre{margin:0;padding:9px 11px;border-top:1px solid #e2e8f0;background:#f8fafc;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:12px}
+.ag-step img.sh{display:block;max-width:100%;border-top:1px solid #e2e8f0}
+.ag-step.err{border-color:#fecaca}
+.ag-spin{display:inline-block;width:13px;height:13px;border:2px solid #cbd5e1;border-top-color:#2563eb;border-radius:50%;animation:agsp .8s linear infinite}
+@keyframes agsp{to{transform:rotate(360deg)}}
+.ag-think{max-width:760px;margin:0 auto 10px;color:#64748b;display:flex;gap:8px;align-items:center;font-size:14px}
+.ag-cf{max-width:760px;margin:0 auto 12px;border:2px solid #f97316;border-radius:14px;padding:14px 16px;background:#fff7ed}
+.ag-cf h4{margin:0 0 6px}.ag-cf .row{display:flex;gap:10px;align-items:center;margin:6px 0}
+.ag-cf img{width:60px;height:60px;object-fit:cover;border-radius:8px;background:#eee}
+.ag-cf .bt{display:flex;gap:8px;margin-top:10px}
+.ag-comp{border-top:1px solid #e2e8f0;padding:10px 14px 12px}
+.ag-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+.ag-chips button{flex:none;white-space:nowrap;border:1px solid #cbd5e1;background:#f8fafc;border-radius:999px;padding:5px 12px;cursor:pointer;font-size:12px;color:#334155}
+.ag-chips button:hover{border-color:#2563eb;color:#2563eb}
+.ag-in{display:flex;gap:8px}.ag-in textarea{flex:1;resize:none;font-size:15px}
+.ag-empty{max-width:620px;margin:40px auto;color:#64748b;line-height:1.8;text-align:center}
+.ag-empty b{color:#0f172a}
+.ag-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.ag-rules td,.ag-rules th{font-size:13px}
+#agSet{display:none}#agSet.on{display:block}
+body.shop-embedded .ws{grid-template-columns:1fr!important;width:auto!important;margin:0!important;min-height:0}
+body.shop-embedded .ws-side,body.shop-embedded .ag-list,body.shop-embedded .ag-grid2,body.shop-embedded #logins,body.shop-embedded .ws-sub,body.shop-embedded .ws-eyebrow,body.shop-embedded #sites,body.shop-embedded .ag-top .ws-btn{display:none!important}
+body.shop-embedded .ws-main{padding:6px!important}body.shop-embedded .ws-title{font-size:16px!important}
+body.shop-embedded .ag-wrap{grid-template-columns:1fr!important;height:calc(100vh - 64px)!important;min-height:0}
+body.shop-embedded .ag-msgs{padding:10px}body.shop-embedded .ag-badge{font-size:11px;padding:3px 8px}
+@media(max-width:900px){.ag-wrap{grid-template-columns:1fr;height:auto}.ag-list{display:none}.ag-chat{height:75vh}.ag-grid2{grid-template-columns:1fr}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">AI Work</div>
+  <div class="ag-top"><div class="ws-title" style="margin:0">🤖 AI 작업</div>
+    <span class="ag-badge {{ 'ok' if st['keys'][st.provider] else 'bad' }}">AI: {{ st.name }}{{ '' if st['keys'][st.provider] else ' · 키 없음' }}</span>
+    <span class="ag-badge" id="extBadge">크롬 확장 확인 중…</span>
+    {% if s.pc_control %}<span class="ag-badge" style="background:#ffedd5;color:#9a3412">🖥 PC 전체 조작 켜짐</span>{% endif %}
+    <span class="ag-badge">오늘 AI 호출 {{ st.today }} / {{ st.daily_max }}</span>
+    <span style="flex:1"></span>
+    <a class="ws-btn sm" href="#quick">⚡ 토큰 없이 만들기</a>
+    <button class="ws-btn sm" onclick="document.getElementById('agSet').classList.toggle('on')">⚙️ AI 설정</button>
+  </div>
+  <p class="ws-sub" style="margin-bottom:12px">채팅으로 시키면 AI가 프로그램 기능과 크롬(1688·차이나꾹·캔바·쿠팡 WING)을 직접 조작해요. 결제·신청·판매요청 버튼과 쿠팡 등록은 사장님 승인 후에만 실행돼요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+
+  <form id="agSet" class="ws-card" method="post" action="/agent/settings">
+    <h3>⚙️ AI 설정</h3>
+    <div class="grid">
+      <div><label>사용할 AI</label><select name="provider">{% for k, v in providers.items() %}<option value="{{ k }}" {{ 'selected' if s.provider == k }}>{{ v['이름'] }}{{ ' ✅' if st['keys'][k] else '' }}</option>{% endfor %}</select></div>
+      <div><label>한 번에 최대 단계</label><input name="max_steps" value="{{ s.max_steps }}"></div>
+      <div><label>하루 AI 호출 상한 (비용 보호)</label><input name="daily_max" value="{{ s.daily_max }}"></div>
+    </div>
+    <div class="grid">
+      <div><label>Claude 모델</label><input name="claude_model" value="{{ s.claude_model }}"><label>Claude API 키 {{ '(저장됨)' if st['keys']['claude'] }}</label><input name="key_claude" type="password" placeholder="sk-ant-… (바꿀 때만)" autocomplete="off"></div>
+      <div><label>GPT 모델</label><input name="openai_model" value="{{ s.openai_model }}"><label>OpenAI API 키 {{ '(저장됨)' if st['keys']['openai'] }}</label><input name="key_openai" type="password" placeholder="sk-… (바꿀 때만)" autocomplete="off"></div>
+      <div><label>Gemini 모델</label><input name="gemini_model" value="{{ s.gemini_model }}"><label>Gemini API 키 {{ '(저장됨)' if st['keys']['gemini'] }}</label><input name="key_gemini" type="password" placeholder="(바꿀 때만)" autocomplete="off"></div>
+    </div>
+    <div style="margin:12px 0;padding:12px 14px;border:2px solid #f97316;border-radius:12px;background:#fff7ed">
+      <label style="display:flex;gap:8px;align-items:center;font-size:15px;color:#9a3412;margin:0"><input type="checkbox" name="pc_control" {{ 'checked' if s.pc_control }} style="width:auto"> 🖥 PC 전체 자동 조작 허용 (AI가 화면을 보고 마우스·키보드를 직접 움직여요)</label>
+      <p class="muted" style="margin:6px 0 0">영상 편집기(캡컷 등)·엑셀·폴더처럼 크롬 밖 프로그램도 다뤄요. 조작 중에는 마우스를 만지지 마세요. <b>비상 정지: 마우스를 화면 귀퉁이로 확 밀기</b> 또는 [■ 멈추기]. 결제·삭제·보내기 버튼은 승인 후에만. PC가 꺼져 있거나 화면이 잠겨 있으면 동작하지 않아요.</p>
+    </div>
+    <label>내 캔바 상세페이지 템플릿 주소 (AI가 캔바에서 이 디자인의 사본을 만들어 고쳐요 · 비우면 새 디자인)</label>
+    <input name="canva_template" value="{{ s.canva_template }}" placeholder="https://www.canva.com/d/...">
+    <p class="muted">키는 이 PC의 자격 증명 보관함에만 저장돼요 (파일·화면에 남지 않음). 크롬 조작은 '쇼핑몰 도우미' 확장 3.6 이상이 필요해요: chrome://extensions → 쇼핑몰 도우미 → 🔄 새로고침.</p>
+    <button class="ws-btn pri">저장</button>
+  </form>
+
+  <div class="ag-wrap">
+    <div class="ag-list"><button class="ws-btn pri sm" style="width:100%;justify-content:center" onclick="newChat()">+ 새 작업</button><div id="chatList" style="margin-top:8px"></div></div>
+    <div class="ag-chat">
+      <div class="ag-msgs" id="msgs"></div>
+      <div class="ag-comp">
+        <div class="ag-chips" id="sites" title="AI 작업용 크롬 창에 바로 열기 (AI 호출 없음 · 로그인은 크롬에 저장돼요)">
+          <span class="muted" style="align-self:center;white-space:nowrap;flex:none">바로 열기:</span>
+          <button data-open="https://wing.coupang.com/">쿠팡 WING</button><button data-open="https://sell.smartstore.naver.com/">스마트스토어센터</button>
+          <button data-open="https://www.esmplus.com/">ESM PLUS (지마켓·옥션)</button><button data-open="https://soffice.11st.co.kr/">11번가</button>
+          <button data-open="https://www.1688.com/">1688</button><button data-open="https://chinaggook.domeggook.com/">차이나꾹</button>
+          <button data-open="https://www.canva.com/">캔바</button><button data-open="https://www.coupang.com/">쿠팡 검색</button>
+          <a class="ws-btn sm" href="/design" style="flex:none">🎨 디자인 제작실</a>
+        </div>
+        <div class="ag-chips" id="chips">
+          <button>요가복 1688·차이나꾹에서 원가 낮고 쿠팡에서 비싸게 팔 수 있는 상품 5개 찾아서 후보로 저장해줘</button>
+          <button>후보 목록 보여주고 제일 좋은 걸 상품으로 저장해서 쿠팡 기준 상세페이지 만들어줘</button>
+          <button>방금 상품 쿠팡에 로켓그로스로 올리고 로켓그로스 입고 화면까지 채워줘</button>
+          <button>방금 상품 스마트스토어에도 올려줘</button>
+          <button>캡컷 열어서 바탕화면 '상품사진' 폴더 사진으로 15초 쇼츠 영상 만들어줘</button>
+          <button>1688에서 중년 여성용 편안한 요가복 찾아서 컨셉 잡고 캔바로 상세페이지 만들어서 쿠팡에 올려줘</button>
+          <button>차이나꾹에서 접이식 캠핑의자 찾아서 상품으로 저장해줘</button>
+          <button>상품 목록 보여주고 상세페이지 없는 상품 알려줘</button>
+          <button>방금 상품 캔바 상세페이지 만들어줘</button>
+          <button>상품 작업실 열어서 ⚡ 한 번에 눌러줘</button>
+        </div>
+        <div class="ag-in"><textarea id="inp" rows="2" placeholder="할 일을 적어 주세요 (Enter 보내기 · Shift+Enter 줄바꿈)"></textarea><button class="ws-btn pri" id="send">보내기</button><button class="ws-btn" id="stopBtn" title="AI 작업·PC 조작 바로 멈추기" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b">■ 멈추기</button></div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="ws-card" id="logins"><h3>🔐 로그인 관리 (쇼핑몰·캔바·소싱 사이트)</h3>
+    <p class="d">한 번 로그인하면 크롬에 저장돼서 AI 작업이 계속 그 로그인으로 일해요. 비밀번호는 크롬의 '비밀번호 저장'을 눌러 두면 다음부터 자동으로 채워져요 (이 프로그램에는 비밀번호를 저장하지 않아요 · 보안).</p>
+    <table class="ag-rules"><tbody id="loginRows"></tbody></table>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="ws-btn pri sm" id="loginAll">전부 로그인 확인</button><span class="muted" id="loginMsg"></span></div>
+  </div>
+  <div class="ag-grid2">
+    <div class="ws-card" id="quick"><h3>⚡ 토큰 없이 바로 만들기 (AI 호출 0)</h3>
+      <p class="d">상품 정보 + 캔바 디자인에서 가져온 템플릿 + 쿠팡 기준 검사로 상세페이지를 바로 만들어요. 판매가가 비어 있으면 추천가를 넣어요.</p>
+      <form method="post" action="/agent/quick">
+        <label>상품</label><select name="product_id">{% for p in prods %}<option value="{{ p.id }}" {{ 'selected' if request_pid == p.id|string }}>{{ p.sku }} · {{ (p.coupang_name or p.keyword)[:40] }} ({{ p.detail_status or '상세 없음' }})</option>{% else %}<option value="">상품이 없어요</option>{% endfor %}</select>
+        <label>디자인</label><select name="tid"><option value="auto">자동 (카테고리에 맞게)</option>{% for t, n in tpls %}<option value="{{ t }}">{{ n }}</option>{% endfor %}</select>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="ws-btn pri">⚡ 만들기</button>
+          <a class="ws-btn" href="/canva">🎨 템플릿 미리보기·글꼴·색</a></div>
+      </form>
+      <p class="muted" style="margin-top:10px">만든 뒤: 상품 화면 → [🖼 JPG로 내려받기]로 쿠팡용 JPG(860px)를 받을 수 있어요.</p>
+    </div>
+    <div class="ws-card"><h3>🛒 쿠팡 상세페이지 기준 (자동 검사)</h3>
+      <p class="d">상세페이지를 만들 때마다 이 기준으로 검사해요. 걸리면 '완성'이 되지 않고 이유를 보여 줘요.</p>
+      <table class="ag-rules"><tbody>{% for k, v, how in rules %}<tr><th style="width:24%">{{ k }}</th><td>{{ v }} <span class="muted">· {{ how }}</span></td></tr>{% endfor %}</tbody></table>
+      <p class="muted" style="margin-top:8px">쿠팡 정책은 바뀔 수 있어요. 반려되면 WING 공지의 최신 기준을 확인해 주세요.</p>
+    </div>
+  </div>
+</main></div>
+
+<script>
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const box = $('#msgs');
+let chatId = null, busy = false, extOK = false;
+
+function md(t) {
+  let h = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  h = h.replace(/(^|[\s(])((?:https?:\/\/[^\s<)]+)|(?:\/(?:product|content\/preview|studio|canva|agent)[\w\/\-?=#&;.]*))/g, '$1<a href="$2" target="_blank">$2</a>');
+  return h;
+}
+function scroll() { box.scrollTop = box.scrollHeight; }
+function addMsg(kind, text) { const d = document.createElement('div'); d.className = 'ag-m ' + kind; d.innerHTML = '<div class="ag-b">' + md(text) + '</div>'; box.appendChild(d); scroll(); }
+function argTxt(a) { return Object.entries(a || {}).map(([k, v]) => k + ': ' + (typeof v === 'object' ? JSON.stringify(v).slice(0, 60) : v)).join(', ').slice(0, 160); }
+function addStep(t) {
+  const d = document.createElement('details'); d.className = 'ag-step';
+  d.innerHTML = '<summary><span class="ico"><span class="ag-spin"></span></span><b>' + esc(t.label || t.name) + '</b><span class="ar">' + esc(argTxt(t.args)) + '</span></summary><pre>' + esc(JSON.stringify(t.args, null, 2)) + '</pre>';
+  box.appendChild(d); scroll(); return d;
+}
+function doneStep(d, ok, result, image) {
+  if (!d) return;
+  $('.ico', d).textContent = ok ? '✅' : '⚠️'; if (!ok) d.classList.add('err');
+  const pre = document.createElement('pre'); pre.textContent = '결과:\n' + JSON.stringify(result, null, 2); d.appendChild(pre);
+  if (image) { const im = document.createElement('img'); im.className = 'sh'; im.src = 'data:image/jpeg;base64,' + image; d.appendChild(im); d.open = true; scroll(); }
+}
+function addConfirm(c) {
+  const d = document.createElement('div'); d.className = 'ag-cf';
+  if (c.kind === 'click') {
+    d.innerHTML = '<h4>✋ 이 버튼을 눌러도 될까요?</h4><div>AI가 <b>“' + esc(c.label) + '”</b> 버튼을 누르려고 해요. (결제·신청·제출·판매요청·삭제 같은 버튼은 승인이 필요해요)</div>' + (c.url ? '<div class="muted">' + esc(c.url) + '</div>' : '');
+  } else {
+    d.innerHTML = '<h4>' + (c.kind === 'market' ? '🛍 ' + esc(c.market) : '🛒 쿠팡') + ' 등록 승인</h4><div class="muted">모드: ' + esc(c.mode === 'test' ? '테스트 (전송 안 함 · 키 연결 전)' : '실제 등록 (임시저장)') + '</div>' +
+      (c.items || []).map(i => '<div class="row"><img src="' + esc(i.img) + '" onerror="this.style.visibility=\'hidden\'"><div><b>' + esc(i.name) + '</b><br>' + (i.price ? Number(i.price).toLocaleString() + '원' : '가격 없음') + ' · <a href="/product/' + i.id + '" target="_blank">상품 화면</a></div></div>').join('');
+  }
+  d.innerHTML += '<div class="bt"><button class="ws-btn pri sm" data-ok="1">승인</button><button class="ws-btn sm" data-ok="">취소</button></div><div class="res muted"></div>';
+  d.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    d.querySelectorAll('button').forEach(x => x.disabled = true); $('.res', d).textContent = '처리 중…';
+    const r = await (await fetch('/api/agent/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: chatId, id: c.id, ok: !!b.dataset.ok})})).json();
+    $('.res', d).textContent = r.error || r.note || '완료';
+    if (!r.error && c.kind === 'click' && b.dataset.ok) send('승인했어요. 이어서 진행해 주세요.');
+  });
+  box.appendChild(d); scroll();
+}
+
+// ── 크롬 확장(쇼핑몰 도우미)과 대화
+function ext(cmd, timeout) {
+  return new Promise(res => {
+    if (!extOK) return res({ok: false, error: '크롬 확장(쇼핑몰 도우미 3.6 이상)이 연결되지 않았어요. 이 화면을 크롬에서 열고, chrome://extensions 에서 확장을 새로고침한 뒤 이 화면도 새로고침해 주세요.'});
+    const id = 'a' + Date.now() + Math.random().toString(36).slice(2, 6);
+    const t = setTimeout(() => { window.removeEventListener('message', h); res({ok: false, error: '크롬 확장 응답 시간 초과'}); }, timeout || 140000);
+    function h(ev) { if (ev.source !== window || !ev.data || ev.data.sdAgentReply !== id) return; clearTimeout(t); window.removeEventListener('message', h); res(ev.data.res || {ok: false}); }
+    window.addEventListener('message', h);
+    window.postMessage({sdAgent: {id, cmd}}, location.origin);
+  });
+}
+function pingExt() {
+  const b = $('#extBadge');
+  function h(ev) { if (ev.source === window && ev.data && ev.data.sdAgentReply === 'ping') { extOK = !!(ev.data.res && ev.data.res.agent); b.className = 'ag-badge ' + (extOK ? 'ok' : 'bad'); b.textContent = extOK ? '크롬 확장 연결됨 (' + ev.data.res.version + ')' : '크롬 확장 업데이트 필요'; window.removeEventListener('message', h); } }
+  window.addEventListener('message', h);
+  window.postMessage({sdAgent: {ping: true}}, location.origin);
+  setTimeout(() => { if (!extOK && b.textContent.indexOf('연결됨') < 0) { b.className = 'ag-badge bad'; b.textContent = '크롬 확장 없음 (크롬 조작 불가)'; } }, 1500);
+}
+
+// ── 채팅 목록
+async function loadChats(sel) {
+  const list = await (await fetch('/api/agent/chats')).json();
+  $('#chatList').innerHTML = list.map(c => '<div class="it ' + (c.id === (sel || chatId) ? 'on' : '') + '" data-id="' + c.id + '"><span>' + esc(c.title) + '</span><button title="삭제">✕</button></div>').join('');
+  $('#chatList').querySelectorAll('.it').forEach(el => el.onclick = async e => {
+    if (e.target.tagName === 'BUTTON') { if (confirm('이 작업 기록을 지울까요?')) { await fetch('/api/agent/chats/' + el.dataset.id + '/delete', {method: 'POST'}); if (el.dataset.id === chatId) { chatId = null; empty(); } loadChats(); } return; }
+    openChat(el.dataset.id);
+  });
+  return list;
+}
+function empty() {
+  box.innerHTML = '<div class="ag-empty"><h3 style="color:#0f172a">무엇을 할까요?</h3>예) <b>"1688에서 중년 여성용 편안한 요가복 찾아서 컨셉 잡고 캔바로 상세페이지 만들어서 쿠팡에 올려줘"</b><br><br>' +
+    '① 1688·차이나꾹 검색·사진 수집 → ② 상품 저장·추천가 → ③ 컨셉·장점 → ④ 캔바 상세 제작·연결 → ⑤ 쿠팡 등록(승인 후)<br><br>' +
+    '<span style="font-size:13px">크롬에 1688·캔바·쿠팡 WING 로그인은 미리 해 두세요. 로그인·보안문자는 AI가 하지 않아요.</span></div>';
+}
+async function openChat(id) {
+  chatId = id; loadChats();
+  const c = await (await fetch('/api/agent/chats/' + id)).json();
+  box.innerHTML = '';
+  for (const v of c.view || []) {
+    if (v.kind === 'step') { const d = addStep(v); if ('ok' in v) doneStep(d, v.ok, v.result); }
+    else addMsg(v.kind, v.text);
+  }
+  if (!(c.view || []).length) empty();
+  scroll();
+}
+async function newChat() { const c = await (await fetch('/api/agent/chats', {method: 'POST'})).json(); chatId = c.id; await loadChats(c.id); empty(); $('#inp').focus(); }
+
+// ── 보내기 (서버가 보내는 사건을 차례로 화면에)
+async function send(textArg) {
+  const text = (textArg || $('#inp').value).trim();
+  if (!text || busy) return;
+  if (!chatId) { const c = await (await fetch('/api/agent/chats', {method: 'POST'})).json(); chatId = c.id; }
+  if (box.querySelector('.ag-empty')) box.innerHTML = '';
+  if (!textArg) $('#inp').value = '';
+  addMsg('user', text);
+  const sendText = (FROM && !textArg ? '[사장님이 지금 보고 있는 화면: ' + FROM + '] ' : '') + text;
+  busy = true; $('#send').disabled = true;
+  const steps = {}; let think = null;
+  const showT = () => { if (!think) { think = document.createElement('div'); think.className = 'ag-think'; think.innerHTML = '<span class="ag-spin"></span> 작업 중…'; box.appendChild(think); scroll(); } };
+  const hideT = () => { if (think) { think.remove(); think = null; } };
+  try {
+    const r = await fetch('/api/agent/chat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chat_id: chatId, message: sendText})});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const {value, done} = await rd.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const ch = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = (ch.match(/^event: (.+)$/m) || [])[1]; const data = JSON.parse((ch.match(/^data: (.+)$/m) || [])[1] || '{}');
+        if (ev === 'thinking') showT();
+        else if (ev === 'text') { hideT(); addMsg('ai', data.text); }
+        else if (ev === 'tool_call') { hideT(); steps[data.id] = addStep(data); }
+        else if (ev === 'tool_result') doneStep(steps[data.id], data.ok, data.result, data.image);
+        else if (ev === 'browser') { ext(data.cmd).then(res => fetch('/api/agent/browser/result', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: data.id, res})})); }
+        else if (ev === 'confirm') addConfirm(data);
+        else if (ev === 'error') { hideT(); addMsg('sys', '⚠️ ' + data.error); }
+      }
+    }
+  } catch (e) { addMsg('sys', '⚠️ ' + e.message); }
+  hideT(); busy = false; $('#send').disabled = false; loadChats();
+}
+$('#send').onclick = () => send();
+$('#stopBtn').onclick = async () => { await fetch('/api/agent/stop', { method: 'POST' }); addMsg('sys', '■ 멈추기를 눌렀어요. 진행 중인 동작이 끝나는 대로 멈춰요.'); };
+$('#inp').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$('#chips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#inp').value = b.textContent; $('#inp').focus(); });
+$('#sites').querySelectorAll('button[data-open]').forEach(b => b.onclick = async () => { const r = await ext({ action: 'open', url: b.dataset.open }, 60000); if (!r.ok) alert(r.error || '열지 못했어요'); });
+
+// ── 🔐 로그인 관리: 로그인이 필요한 화면을 열어 보고, 로그인 페이지로 넘어가면 '로그인 필요'
+const LOGIN_SITES = [
+  ['coupang', '쿠팡 WING (판매자센터)', 'https://wing.coupang.com/'],
+  ['naver', '네이버 스마트스토어센터', 'https://sell.smartstore.naver.com/#/home/dashboard'],
+  ['esm', 'ESM PLUS (지마켓·옥션)', 'https://www.esmplus.com/Home/Home'],
+  ['st11', '11번가 셀러오피스', 'https://soffice.11st.co.kr/'],
+  ['canva', '캔바', 'https://www.canva.com/projects'],
+  ['1688', '1688', 'https://work.1688.com/'],
+  ['cg', '차이나꾹', 'https://chinaggook.domeggook.com/home/leaving/list.php?s=32'],
+];
+const LOGIN_RX = /login|signin|sign-in|logon|xauth|passport|nidlogin|nid\.naver|accounts\.|\/auth/i;
+function loginState() { try { return JSON.parse(localStorage.getItem('sdLogins') || '{}'); } catch (e) { return {}; } }
+function drawLogins() {
+  const st = loginState();
+  $('#loginRows').innerHTML = LOGIN_SITES.map(([k, n, u]) => `<tr><th style="width:30%">${n}</th><td id="lg_${k}">${st[k] ? (st[k].ok ? '✅ 로그인됨' : '🔑 로그인 필요') + ' <span class="muted">' + st[k].at + '</span>' : '<span class="muted">확인 전</span>'}</td>
+    <td style="width:230px"><button class="ws-btn sm" data-lg-open="${k}">로그인 창 열기</button> <button class="ws-btn sm" data-lg-check="${k}">로그인 확인</button></td></tr>`).join('');
+  $$('[data-lg-open]').forEach(b => b.onclick = async () => { const site = LOGIN_SITES.find(x => x[0] === b.dataset.lgOpen); const r = await ext({ action: 'open', url: site[2] }, 60000); $('#loginMsg').textContent = r.ok ? site[1] + ' 창을 열었어요 → 로그인하고 [비밀번호 저장]을 눌러 두세요. 끝나면 [로그인 확인]' : '⚠️ ' + (r.error || '열지 못했어요'); });
+  $$('[data-lg-check]').forEach(b => b.onclick = () => checkLogin(b.dataset.lgCheck));
+}
+async function checkLogin(k) {
+  const site = LOGIN_SITES.find(x => x[0] === k); const cell = $('#lg_' + k); cell.textContent = '확인 중…';
+  const r = await ext({ action: 'open', url: site[2] }, 60000);
+  if (!r.ok) { cell.textContent = '⚠️ ' + (r.error || '확인 못 함'); return; }
+  const pg = await ext({ action: 'read', tab: r.tab, max_chars: 400 }, 60000);   // 페이지를 실제로 읽어서 판단
+  if (!pg.ok || /^chrome-error|^about:/.test(pg.url || '') || !(pg.text || '').trim()) { cell.textContent = '⚠️ 사이트가 열리지 않았어요 (인터넷·주소 확인)'; return; }
+  const hasPw = (pg.elements || []).some(e => /password/.test(e.tag));
+  const ok = !LOGIN_RX.test(pg.url || '') && !hasPw;
+  const st = loginState(); st[k] = { ok, at: new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
+  try { localStorage.setItem('sdLogins', JSON.stringify(st)); } catch (e) { }
+  if (ok) await ext({ action: 'close', tab: r.tab }, 20000);   // 로그인돼 있으면 확인용 탭은 닫음 (로그인 필요하면 그 창에서 바로 로그인)
+  drawLogins();
+  $('#loginMsg').textContent = ok ? site[1] + ': 로그인돼 있어요' : site[1] + ': 열린 창에서 로그인해 주세요 (비밀번호 저장 권장)';
+}
+$('#loginAll').onclick = async () => { for (const [k] of LOGIN_SITES) await checkLogin(k); $('#loginMsg').textContent = '전부 확인했어요'; };
+const $$ = (s, el) => [...(el || document).querySelectorAll(s)];
+drawLogins();
+const FROM = new URLSearchParams(location.search).get('from') || '';
+const FRESH = new URLSearchParams(location.search).get('new');
+if (FROM) { const m = FROM.match(/\/product\/(\d+)/); $('#inp').placeholder = m ? m[1] + '번 상품 화면이에요. 예) 이 상품 사진으로 상세페이지 만들어서 쿠팡에 올려줘' : '지금 보는 화면(' + FROM + ')에서 할 일을 적어 주세요'; }
+pingExt();
+if (FRESH) { newChat(); } else loadChats().then(l => { if (l.length) openChat(l[0].id); else empty(); });
+</script>
+{% endblock %}

@@ -1,0 +1,23 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{{ host }} · 쇼핑몰 자동화</title>
+<style>html,body{margin:0;height:100%;font-family:-apple-system,'Apple SD Gothic Neo',sans-serif}
+.bar{height:46px;display:flex;align-items:center;gap:8px;padding:0 10px;background:#0f172a;color:#fff}
+.bar button,.bar a{background:#334155;color:#fff;border:0;border-radius:7px;padding:7px 12px;font-weight:800;font-size:14px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.bar .home{background:#f97316}.bar .u{flex:1;color:#cbd5e1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+iframe{border:0;width:100%;height:calc(100% - 46px);display:block;background:#fff}
+#tip{position:fixed;right:14px;bottom:14px;background:#0f172a;color:#fff;border-radius:10px;padding:10px 14px;font-size:13px;max-width:360px;line-height:1.5}</style></head>
+<body><div class="bar">
+  <button onclick="sdBack()" title="이 사이트 안에서 이전 화면 (처음이면 프로그램으로)">← 뒤로</button>
+  <a class="home" href="/">🛒 프로그램으로</a>
+  <span class="u">🪟 {{ url }}</span>
+  <button onclick="location.reload()" title="새로고침">⟳</button>
+  <a href="{{ url }}" target="_top" title="로그인이 안 되거나 화면이 이상하면 → 이 창 전체로 열기">창 전체로 열기</a>
+</div>
+<iframe id="f" src="{{ url }}" referrerpolicy="no-referrer-when-downgrade" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<div id="tip">🪟 프로그램 안에서 열었어요. <b>← 뒤로</b>는 이 사이트 안에서 이전 화면으로 가요.<br><span style="color:#cbd5e1">로그인이 안 되거나 빈 화면이면 [창 전체로 열기]</span></div>
+<script>
+// 사이트 안 이동은 브라우저 기록(history)에 쌓이므로 history.back()이 사이트 안 '뒤로'가 됨. 처음 화면이면 프로그램으로.
+let moves = 0;
+document.getElementById('f').addEventListener('load', () => { moves++; });
+function sdBack(){ if (moves > 1) history.back(); else if (document.referrer.indexOf(location.host) >= 0) history.back(); else location.href = '/'; }
+setTimeout(() => { const t = document.getElementById('tip'); if (t) t.remove(); }, 8000);
+</script></body></html>

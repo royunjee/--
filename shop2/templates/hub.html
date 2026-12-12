@@ -1,0 +1,63 @@
+{% extends 'base.html' %}{% block body %}
+<style>
+main{max-width:1550px;padding:12px}.one-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}.one-actions{display:flex;flex-wrap:wrap;gap:7px}.one-actions a{font-size:12px;padding:8px 11px;border-radius:8px;color:#334155;background:#f1f5f9;text-decoration:none;font-weight:700}.one-actions a:hover{background:#ffedd5}.one-layout{display:grid;grid-template-columns:minmax(210px,245px) minmax(0,1fr);gap:12px;align-items:start}.one-side{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:12px;max-height:calc(100vh - 125px);overflow-y:auto;position:sticky;top:68px}.one-side h3{font-size:11px;color:#64748b;margin:14px 6px 6px;letter-spacing:.03em}.one-item{display:block;width:100%;padding:10px 12px;margin:2px 0;text-align:left;border:0;border-radius:9px;background:transparent;color:#334155;font-weight:650;font-size:13px;cursor:pointer}.one-item:hover{background:#f1f5f9}.one-item.active{background:#fff0e5;color:#9a3412}.one-main{min-width:0}.one-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;background:white;border:1px solid #e2e8f0;border-radius:12px 12px 0 0}.one-toolbar strong{font-size:14px}.one-frame{display:block;width:100%;height:calc(100vh - 230px);min-height:520px;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;background:white}.one-minibtn{border:1px solid #dbe3ee;background:#fff;padding:7px 10px;border-radius:8px;color:#334155;font-size:12px;cursor:pointer;font-weight:700;text-decoration:none}.one-minibtn:hover{background:#f8fafc}.one-shortcuts{display:flex;gap:7px;flex-wrap:wrap;padding:10px 0}.one-shortcuts a{font-size:12px;text-decoration:none;color:#1e293b;border:1px solid #e2e8f0;padding:7px 10px;border-radius:8px;background:#fff}.one-note{font-size:12px;color:#64748b;margin:8px 0 3px}.one-status{font-size:12px;color:#475569}.one-search{font-size:13px;margin:5px 0 9px}.one-mobile-toggle{display:none}
+@media(max-width:850px){.one-layout{grid-template-columns:1fr}.one-side{position:static;max-height:200px}.one-frame{height:65vh;min-height:440px}.one-mobile-toggle{display:inline-block}}
+</style>
+<div class="one-head">
+ <div><h2 style="margin:0">🏠 쇼핑몰 통합 작업실</h2><p class="muted" style="margin:5px 0">여기서 모두 작업해요 · 메뉴만 바뀌고 이 화면은 그대로 유지</p></div>
+ <div class="one-actions"><a href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer">🇨🇳 차이나꾹 신청내역 ↗</a><a href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer">🛒 쿠팡 WING ↗</a><a href="https://imspeed.kr/" target="_blank" rel="noopener noreferrer">🚚 아이엠스피드 ↗</a><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">✳ ChatGPT ↗</a><a href="/market-hub">🛍 전체 마켓 관리</a></div>
+</div>
+<div class="one-layout">
+ <aside class="one-side" id="one-side">
+  <input class="one-search" type="search" id="one-find" placeholder="기능 검색 (예: 상세페이지, 가격)">
+  <h3>매일 사용하는 기능</h3>
+  <button class="one-item active" data-page="/studio" data-title="🧩 상품 통합 작업실">🧩 상품 찾기·가져오기</button>
+  <button class="one-item" data-page="/content" data-title="🎨 상세페이지·콘텐츠">🎨 상세페이지·콘텐츠</button>
+  <button class="one-item" data-page="/calc" data-title="🧮 추천가격·마진">🧮 추천가격·마진</button>
+  <button class="one-item" data-page="/coupang" data-title="🚀 쿠팡 등록·연동">🚀 쿠팡 등록·연동</button>
+  <h3>구매·물류·상황판</h3>
+  <button class="one-item" data-page="/hub/china" data-title="🇨🇳 차이나꾹 상황실">🇨🇳 차이나꾹 상황실</button>
+  <button class="one-item" data-page="/hub/speed" data-title="🚚 아이엠스피드 상황실">🚚 아이엠스피드 상황실</button>
+  <button class="one-item" data-page="/shipments" data-title="📦 대량발주·배송·취소">📦 대량발주·배송·취소</button>
+  <button class="one-item" data-page="/wholesale" data-title="🏬 국내 도매처">🏬 국내 도매처</button>
+  <button class="one-item" data-page="/wholesale/compare" data-title="🏆 배송비 포함 최저가">🏆 배송비 포함 최저가</button>
+  <h3>여러 판매 마켓</h3>
+  <button class="one-item" data-page="/market-hub" data-title="🛍 통합 마켓 관리">🛍 11번가·G마켓·옥션 등</button>
+  <h3>쿠팡 운영</h3>
+  <button class="one-item" data-page="/hub/coupang" data-title="🛒 쿠팡 통합 상황실">🛒 쿠팡 통합 상황실</button>
+  <button class="one-item" data-page="/coupang/winner" data-title="🏆 아이템위너·가격">🏆 아이템위너·가격</button>
+  <button class="one-item" data-page="/coupang/fulfill" data-title="📦 주문·발송 관리">📦 주문·발송 관리</button>
+  <button class="one-item" data-page="/coupang/ops" data-title="📊 쿠팡 운영 현황">📊 쿠팡 운영 현황</button>
+  <h3>설정</h3>
+  <button class="one-item" data-page="/settings/keys" data-title="⚙️ API·연동 키 관리">⚙️ API·연동 키 관리</button>
+  <h3>기타 · 기존 기능 모두 유지</h3>
+  <button class="one-item" data-page="/" data-title="📋 상품 목록">📋 상품 목록</button>
+  <button class="one-item" data-page="/product/new" data-title="➕ 상품 추가">➕ 상품 추가</button>
+  <button class="one-item" data-page="/chinaggook" data-title="🇨🇳 차이나꾹 기존 도구">🇨🇳 차이나꾹 기존 도구</button>
+  <button class="one-item" data-page="/keywords" data-title="🔎 키워드 분석">🔎 키워드 분석</button>
+  <button class="one-item" data-page="/best" data-title="📈 베스트 분석">📈 베스트 분석</button>
+  <button class="one-item" data-page="/buy" data-title="🧾 구매 목록">🧾 구매 목록</button>
+  <button class="one-item" data-page="/domestic" data-title="🏬 국내 도매 기존 기능">🏬 국내 도매 기존 기능</button>
+  <button class="one-item" data-page="/markets" data-title="🛍 다른 쇼핑몰">🛍 다른 쇼핑몰</button>
+  <button class="one-item" data-page="/logs" data-title="📜 작업 기록">📜 작업 기록</button>
+  <button class="one-item" data-page="/help" data-title="❓ 사용법">❓ 사용법</button>
+ </aside>
+ <div class="one-main">
+  <div class="one-toolbar"><strong id="one-title">🧩 상품 통합 작업실</strong><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span id="one-state" class="one-status">쇼핑몰 내부 화면</span><button class="one-minibtn" id="one-reload" type="button">↻ 새로고침</button><a id="one-pop" class="one-minibtn" target="_blank" rel="noopener">↗ 크게 열기</a></div></div>
+  <iframe id="one-frame" class="one-frame" title="통합 쇼핑몰 작업 화면" src="/studio?embedded=1"></iframe>
+  <div class="one-shortcuts"><a href="https://chinaggook.domeggook.com/" target="_blank" rel="noopener noreferrer">차이나꾹 원본 ↗</a><a href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer">차이나꾹 신청내역 ↗</a><a href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer">쿠팡 WING ↗</a><a href="https://imspeed.kr/" target="_blank" rel="noopener noreferrer">아이엠스피드 ↗</a></div>
+  <p class="one-note">왼쪽을 누르면 오른쪽 작업창만 바뀝니다. 원본 사이트는 로그인·보안 제한 때문에 새 창에서 열립니다. 실제 주문·등록·취소는 해당 사이트의 확인 절차가 필요합니다.</p>
+ </div>
+</div>
+<script>
+(function(){
+ const buttons=[...document.querySelectorAll('.one-item')], frame=document.getElementById('one-frame'), title=document.getElementById('one-title'), pop=document.getElementById('one-pop'), find=document.getElementById('one-find'), status=document.getElementById('one-state');
+ function go(b){if(!b)return;buttons.forEach(x=>x.classList.toggle('active',x===b));let path=b.dataset.page;frame.src=path+(path.includes('?')?'&':'?')+'embedded=1';title.textContent=b.dataset.title;pop.href=path;status.textContent='불러오는 중…';try{localStorage.setItem('shop-one-page',path)}catch(e){}}
+ buttons.forEach(b=>b.addEventListener('click',()=>go(b)));
+ find.addEventListener('input',()=>{let q=find.value.trim().toLowerCase();buttons.forEach(b=>{b.style.display=b.textContent.toLowerCase().includes(q)?'block':'none'});document.querySelectorAll('.one-side h3').forEach(h=>h.style.display=q?'none':'block')});
+ document.getElementById('one-reload').addEventListener('click',()=>{frame.src=frame.src});
+ frame.addEventListener('load',()=>{status.textContent='작업창 표시됨'});
+ let remembered;try{remembered=localStorage.getItem('shop-one-page')}catch(e){}go(buttons.find(b=>b.dataset.page===remembered)||buttons[0]);
+})();
+</script>
+{% endblock %}

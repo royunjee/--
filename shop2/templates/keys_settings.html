@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block body %}
+<style>
+.key-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.key-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.key-card{border:1px solid #dbe3ee;border-radius:12px;padding:17px;background:#fff}.key-card h3{margin:0 0 6px;font-size:17px}.key-card details{margin-top:12px}.key-card summary{cursor:pointer;color:#334155;font-weight:700}.key-fields{display:grid;grid-template-columns:1fr;gap:8px;padding:10px 0}.key-card input{max-width:100%}.key-card p{line-height:1.5}.key-help{background:#f8fafc;padding:12px;border-radius:9px}.key-links{display:flex;flex-wrap:wrap;gap:8px}.key-links a{font-size:13px}
+</style>
+<div class="card">
+ <div class="key-head"><div><h2>⚙️ 설정 · API 및 연동 키 관리</h2><p class="muted">쿠팡, AI, 키워드·도매 API 키를 이곳에서 관리해요. 키 값은 표시하지 않아요.</p></div><a href="/hub" class="btn gray">← 통합 작업실</a></div>
+ <div class="key-help"><strong>🛒 쿠팡 키 발급 바로가기</strong><p class="muted">WING 로그인 → 우측 상단 판매자정보/추가판매정보 → OPEN API 키 발급</p><div class="key-links"><a class="btn" href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">쿠팡 WING 열기 ↗</a><a class="btn gray" href="https://developers.coupang.com/ko/faq/where-can-i-issue-check-api-keyaccesskey-secretkey" target="_blank" rel="noopener noreferrer" data-noframe="1">공식 API 발급 안내 ↗</a></div></div>
+ <div class="key-help" style="margin-top:12px"><strong>🛍 다른 판매 마켓도 연결하기</strong><p class="muted">11번가·스마트스토어는 기존 마켓 등록 화면에서 API 연결을 설정하고, G마켓·옥션은 ESM PLUS에서 판매자 계정을 관리해요. 비밀번호를 메모칸에 입력하지 마세요.</p><div class="key-links"><a class="btn" href="/market-hub">마켓 통합 상황판</a><a class="btn gray" href="/markets">기존 마켓 연동·등록</a><a class="btn gray" target="_blank" rel="noopener" href="https://etapi.gmarket.com/">G마켓·옥션 API 안내 ↗</a></div></div>
+ <p class="warn">🔒 Windows에서는 Windows 자격 증명 관리자에, Mac에서는 키체인에 저장해요. 비밀번호와 키를 ChatGPT 채팅, 화면 캡처, ZIP 파일에 넣지 마세요. 키가 저장돼도 실제 연동 성공 여부는 따로 확인해야 해요.</p>
+</div>
+<div class="key-grid">
+{% for svc in services %}
+ <section class="key-card" id="key-{{svc.id}}"><h3>{{svc.name}}</h3><p class="muted">{{svc.purpose}}</p><p>{% if svc.ready %}<span class="good">● 키 저장됨</span>{% elif svc.saved|select|list|length %}<span style="color:#c2410c">● 일부만 저장됨</span>{% else %}<span class="bad">● 키 미입력</span>{% endif %} <span class="muted">(연결 성공 여부와 별개)</span></p>
+ <details {{ 'open' if svc.id == 'coupang' and not svc.ready else '' }}><summary>🔑 키 입력 · 변경</summary>
+  <form method="post" action="/settings/keys/{{svc.id}}" autocomplete="off" class="key-fields">
+   {% for key in svc['keys'] %}<div><label>{{svc.labels[loop.index0]}} {% if svc.saved[loop.index0] %}<span class="good">(저장됨)</span>{% endif %}</label><input name="{{key}}" type="password" autocomplete="new-password" placeholder="{{ '기존 키 유지 (변경할 때만 입력)' if svc.saved[loop.index0] else '키 입력' }}"></div>{% endfor %}
+   <button class="btn" type="submit">안전하게 저장</button>
+  </form>
+  <form method="post" action="/settings/keys/{{svc.id}}/delete" onsubmit="return confirm('이 서비스의 저장된 키를 모두 삭제할까요?')"><button class="btn gray" type="submit">저장된 키 삭제</button></form>
+ </details><p class="muted">발급 안내: {{svc.instructions}}</p>
+ </section>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Coupang Rocket Growth</div>
+  <div class="ws-title">입고 · 배송 관리</div>
+  <p class="ws-sub">차이나꾹에서 오는 물건의 도착부터 검수 · 바코드 · 포장 · 입고 신청 · 재고 · 재주문까지 한곳에서</p>
+  <div class="ws-actions">
+    <form method="post" action="/rocket/import"><button class="ws-btn pri">⤵ 구매 목록 · 배송상황판에서 가져오기</button></form>
+    <button class="ws-btn" type="button" onclick="document.getElementById('rk-add').open=true;document.getElementById('rk-add').scrollIntoView({behavior:'smooth'})">＋ 입고 건 직접 추가</button>
+    <a class="ws-btn" href="/rocket/export.csv">⬇ 기록 내보내기</a>
+    <form method="post" action="/rocket/stock"><button class="ws-btn" {{ 'disabled title=쿠팡키없음' if not has_key }}>🔄 로켓창고 재고 불러오기</button></form>
+  </div>
+
+  <div class="ws-kpis">
+    <div class="ws-kpi"><div class="l">관리 중 입고 건</div><div class="n">{{ kpi['건'] }}</div><div class="s">이 화면 기록 기준</div></div>
+    <div class="ws-kpi"><div class="l">오는 중 수량</div><div class="n">{{ kpi['이동'] }}</div><div class="s">① 도착 대기</div></div>
+    <div class="ws-kpi"><div class="l">검수·라벨·포장 중</div><div class="n">{{ kpi['작업'] }}</div><div class="s">② ~ ④ 단계</div></div>
+    <div class="ws-kpi"><div class="l">입고 신청 수량</div><div class="n">{{ kpi['신청'] }}</div><div class="s">⑤ WING 입고 신청</div></div>
+    <div class="ws-kpi good"><div class="l">판매 가능 (로켓창고)</div><div class="n">{{ kpi['판매'] }}</div><div class="s">{{ ('재고 ' ~ stock_at) if stock_at else '재고 불러오기 전' }}</div></div>
+    <div class="ws-kpi {{ 'warn' if kpi['재주문'] }}"><div class="l">🔔 재주문 필요</div><div class="n">{{ kpi['재주문'] }}</div><div class="s">배송 {{ lead }}일 + 여유 {{ safety }}일 기준</div></div>
+  </div>
+
+  <div class="ws-grid">
+    <div class="ws-card"><h3>입고 진행 현황</h3><p class="d">단계를 누르면 그 단계에서 할 일이 보여요. 표에서 체크 → [다음 단계로].</p>
+      <div class="ws-pills">{% for s in stages %}<a class="ws-pill {{ 'on' if by[s] }}" href="#st{{ loop.index }}" onclick="document.getElementById('rk-tip').textContent={{ tips[s]|tojson }};return false">{{ s }} · {{ by[s]|length }}</a>{% endfor %}</div>
+      <div class="ws-note" id="rk-tip">{{ tips[(rows[0].stage if rows else stages[0])] }}</div>
+    </div>
+    <div class="ws-card"><h3>연결 사이트 · 주소</h3>
+      <div style="display:flex;flex-wrap:wrap">{% for n, u, why in links %}<a class="ws-link" href="{{ u }}" target="_blank" rel="noopener" data-noframe="1" title="{{ why }}">{{ n }} ↗</a>{% endfor %}
+        <a class="ws-link" href="/shipments">📦 대량발주·배송</a><a class="ws-link" href="/buy">🛒 구매 목록</a><a class="ws-link" href="/calc?rg=1">🧮 마진(로켓그로스)</a></div>
+      <p class="d" style="margin-top:6px"><b>WING 이동 경로</b>: 로그인 → 로켓그로스 → 입고 관리(입고 생성 · 입고번호 · 진행 단계) · 재고 현황</p>
+      <div class="ws-warn">쿠팡은 입고 신청 API를 열어 주지 않아서 입고 생성은 WING에서 해요. 여기서는 준비·기록·라벨 인쇄·재고 알림을 해요. 로켓창고 재고는 쿠팡 키가 있으면 [🔄 로켓창고 재고 불러오기]로 가져와요.</div>
+    </div>
+  </div>
+
+
+  <div class="ws-card" id="rgscan" style="border:2px solid #bfdbfe">
+    <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+      <div><h3>🔎 로켓 없는 상품 찾기 <span class="ws-tag blue">실시간</span></h3>
+        <p class="d">쿠팡 검색 결과에서 <b>로켓배송·판매자로켓(로켓그로스)이 없는 상품</b>과 그런 키워드를 찾아요. 리뷰가 많은데 로켓이 없으면 = 수요는 있는데 빠른 배송이 없는 자리 → 로켓그로스로 들어갈 후보.</p></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ws-btn pri" type="button" onclick="rgScanNow(this)">🔄 지금 찾기 ({{ scan_cfg.kws|length }}개 키워드)</button>
+        <a class="ws-btn" href="/settings#scan">⚙️ 키워드 · 자동 주기</a></div></div>
+    <form method="post" action="/rgscan/settings" style="display:flex;gap:8px;margin:6px 0 12px;flex-wrap:wrap"><input type="hidden" name="back" value="/rocket#rgscan"><input type="hidden" name="auto_min" value="{{ scan_cfg.auto_min }}">
+      <input name="kws" value="{{ scan_cfg.kws|join(', ') }}" style="flex:1;min-width:280px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px" placeholder="쉼표로: 요가복 세트, 테니스 스커트">
+      <button class="ws-btn sm">키워드 저장</button>
+      <span class="muted" style="align-self:center;font-size:13px">자동: {{ ('%d분마다' % scan_cfg.auto_min) if scan_cfg.auto_min else '꺼짐' }} · 마지막 {{ scan_cfg.get('at') or '아직 없음' }}</span></form>
+    <div id="rgscan-msg" class="ws-note" style="display:none;margin-bottom:10px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px">
+    {% for x in scan %}{% set s = (x.r or {}).get('sum') %}<div style="border:1px solid #e2e8f0;border-radius:14px;padding:14px;{{ 'background:#f0fdf4;border-color:#86efac' if s and s.verdict.startswith('⭐') }}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">{{ x.kw }}</b>
+        {% if s %}<span class="ws-tag {{ 'green' if s.verdict.startswith('⭐') else ('amber' if s.verdict == '보통' else 'red') }}">{{ s.verdict }} · {{ s.score }}점</span>{% else %}<span class="ws-tag">아직 안 찾음</span>{% endif %}</div>
+      {% if s %}<div style="display:flex;height:9px;border-radius:9px;overflow:hidden;margin:9px 0 4px;background:#e2e8f0">
+          <div style="width:{{ 100 * s.cnt['판매자로켓'] / s.n }}%;background:#7c3aed" title="판매자로켓"></div><div style="width:{{ 100 * s.cnt['로켓배송'] / s.n }}%;background:#2563eb" title="로켓배송"></div>
+          <div style="width:{{ 100 * (s.cnt['로켓직구'] + s.cnt['로켓프레시']) / s.n }}%;background:#93c5fd"></div></div>
+        <div style="font-size:12px;color:#64748b">상품 {{ s.n }}개 · <b style="color:#7c3aed">판매자로켓 {{ s.cnt['판매자로켓'] }}</b> · <b style="color:#2563eb">로켓배송 {{ s.cnt['로켓배송'] }}</b> · 직구·프레시 {{ s.cnt['로켓직구'] + s.cnt['로켓프레시'] }} · <b style="color:#16a34a">로켓 없음 {{ s.cnt['로켓 없음'] }}</b> · {{ x.r.at[5:16] }}</div>
+        {% for it in s.none[:4] %}<a href="{{ it.href or x.cp }}" target="_blank" rel="noopener" data-noframe="1" style="display:flex;gap:9px;align-items:center;margin-top:9px;text-decoration:none;color:inherit">
+          {% if it.img %}<img src="{{ it.img }}" referrerpolicy="no-referrer" loading="lazy" style="width:46px;height:46px;border-radius:8px;object-fit:cover;background:#f1f5f9" onerror="this.style.visibility='hidden'">{% endif %}
+          <div style="min-width:0"><div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ it.t }}</div>
+            <div style="font-size:12px;color:#64748b">{{ '{:,}'.format(it.price) }}원 · 리뷰 {{ '{:,}'.format(it.reviews) }} · <span style="color:#16a34a">로켓 없음</span></div></div></a>{% else %}<div class="d" style="margin-top:8px">로켓 없는 상품이 없어요 (전부 로켓).</div>{% endfor %}
+      {% endif %}
+      <div style="margin-top:10px"><a class="ws-pill" href="{{ x.cp }}" target="_blank" rel="noopener" data-noframe="1">쿠팡에서 보기 ↗</a> <a class="ws-pill" href="{{ x.cg }}" data-half="1">🇨🇳 차이나꾹에서 찾기</a></div>
+    </div>{% endfor %}</div>
+    <p class="d" style="margin-top:10px">점수(0~100)는 로켓 비율이 낮을수록 · 로켓 없는 상품의 리뷰가 많을수록 높아요. <b>판매량이 아니라 참고용</b>이에요. 쿠팡 공식 API엔 검색 결과·로켓 여부가 없어서 사장님 크롬이 검색 화면을 최소화된 창에서 열어 읽어요 — 너무 자주 돌리지 마세요(자동은 1시간 이상 간격).</p>
+  </div>
+  <form method="post" action="/rocket/save" class="ws-card" id="rk-form">
+    <h3>입고 건 ({{ rows|length }})</h3><p class="d">수량·바코드·입고번호를 고치고 [💾 저장]. 쿠팡 옵션ID를 넣으면 로켓창고 재고와 이어져요.</p>
+    {% if rows %}<div style="overflow-x:auto"><table class="ws-table">
+      <tr><th><input type="checkbox" onclick="document.querySelectorAll('.rk-pk').forEach(x=>x.checked=this.checked)"></th><th>상품 · 옵션</th><th>단계</th><th>주문</th><th>도착</th><th>좋음</th><th>불량</th><th>바코드</th><th>입고번호</th><th>쿠팡 옵션ID</th><th>재고 · 판매</th><th>메모</th></tr>
+      {% for r in rows %}<tr id="st{{ r.si + 1 }}" style="{{ 'background:#fef2f2' if r.ro['재주문'] }}">
+        <td><input type="checkbox" class="rk-pk" name="pick" value="{{ r.rid }}"></td>
+        <td style="min-width:170px">{% if r.pid %}<a href="/product/{{ r.pid }}"><b>{{ r.name }}</b></a>{% else %}<b>{{ r.name }}</b>{% endif %}<div class="muted" style="font-size:12px">{{ r.opt }}{% if r.opt %} · {% endif %}{{ r.src }}</div></td>
+        <td><select name="stage_{{ r.rid }}">{% for s in stages %}<option {{ 'selected' if s == r.stage }}>{{ s }}</option>{% endfor %}</select></td>
+        {% for k in ('ordered', 'arrived', 'good', 'bad') %}<td><input name="{{ k }}_{{ r.rid }}" value="{{ r[k] or 0 }}" style="width:58px" inputmode="numeric"></td>{% endfor %}
+        <td><input name="barcode_{{ r.rid }}" value="{{ r.barcode }}" placeholder="S00… / 880…" style="width:130px"></td>
+        <td><input name="inbound_no_{{ r.rid }}" value="{{ r.inbound_no }}" style="width:96px"></td>
+        <td><input name="vid_{{ r.rid }}" value="{{ r.vid }}" style="width:100px"></td>
+        <td style="white-space:nowrap">{% if r.stock is not none %}{{ r.stock }}개{% if r.per_day %} · 하루 {{ r.per_day }}{% endif %}{% if r.ro['남은 날'] is not none %}<div><span class="ws-tag {{ 'red' if r.ro['재주문'] else 'green' }}">{{ r.ro['남은 날'] }}일 남음</span>{% if r.ro['재주문'] %} <span class="ws-tag red">🔔 {{ r.ro['추천 수량'] }}개 주문</span>{% endif %}</div>{% endif %}{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td><input name="memo_{{ r.rid }}" value="{{ r.memo }}" style="width:120px"></td></tr>{% endfor %}
+    </table></div>
+    <div class="ws-actions" style="margin:14px 0 0">
+      <button class="ws-btn pri" name="act" value="save">💾 저장</button>
+      <button class="ws-btn ok" name="act" value="next">➡ 체크한 건 다음 단계로</button>
+      <button class="ws-btn" type="button" onclick="rkLabels()">🏷 체크한 건 바코드 라벨 인쇄</button>
+      <button class="ws-btn" name="act" value="delete" onclick="return confirm('체크한 입고 건을 지울까요?')">🗑 지우기</button></div>
+    {% else %}<p class="muted">아직 입고 건이 없어요. 위의 <b>[⤵ 가져오기]</b>(구매 목록의 🚀 로켓그로스 상품 · 📦 대량발주·배송 기록) 또는 <b>[＋ 직접 추가]</b>를 눌러 주세요.</p>{% endif %}
+  </form>
+
+  <div class="ws-grid">
+    <div class="ws-card"><h3>✅ 입고 전 체크리스트 (회송 막기)</h3>
+      <div style="line-height:1.9">{% for x in checklist %}<label style="display:flex;gap:6px;align-items:flex-start;font-weight:400;margin:4px 0"><input type="checkbox" class="rk-chk" style="margin-top:6px"> <span>{{ x }}</span></label>{% endfor %}</div>
+      <p class="d" style="margin-top:8px">입고 규정은 쿠팡이 자주 바꿔요. 입고 전에 WING의 최신 로켓그로스 입고 가이드를 한 번 확인하세요.</p></div>
+    <div class="ws-card"><h3>⚙️ 재주문 기준</h3>
+      <form method="post" action="/rocket/settings" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+        <div><label>차이나꾹 → 쿠팡 입고까지 (일)</label><input name="lead" value="{{ lead }}" style="width:80px"></div>
+        <div><label>여유 (일)</label><input name="safety" value="{{ safety }}" style="width:80px"></div>
+        <button class="ws-btn sm pri">저장</button></form>
+      <p class="d" style="margin-top:8px">남은 날 = 로켓창고 재고 ÷ 하루 판매량. 남은 날이 (배송 + 여유)보다 짧으면 🔔 재주문, 추천 수량 = 하루 판매량 × (배송 + 30일) − 재고.</p></div>
+  </div>
+
+  <details class="ws-card" id="rk-add"><summary style="cursor:pointer;font-weight:800;font-size:18px">＋ 입고 건 직접 추가</summary>
+    <form method="post" action="/rocket/add" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px">
+      <div><label>상품 이름</label><input name="name" required></div><div><label>옵션</label><input name="opt" placeholder="블랙/S"></div>
+      <div><label>주문 수량</label><input name="ordered" value="0"></div><div><label>바코드</label><input name="barcode"></div>
+      <div><label>단계</label><select name="stage">{% for s in stages %}<option>{{ s }}</option>{% endfor %}</select></div>
+      <div><label>메모</label><input name="memo"></div><div style="align-self:end"><button class="ws-btn pri">추가</button></div></form></details>
+</main></div>
+<script>
+async function rgScanNow(btn) {
+  const box = document.getElementById('rgscan-msg'); box.style.display = 'block';
+  const ping = await sdExtAsk('ping', {}, 1500);
+  if (!ping) { box.textContent = '🔌 크롬 확장(쇼핑몰 도우미 3.5)이 안 보여요 → chrome://extensions 에서 ↻ 새로고침 후 이 화면 새로고침'; return; }
+  btn.disabled = true; box.textContent = '⏳ 쿠팡 검색 화면을 최소화된 창에서 열어 읽는 중… (키워드당 몇 초 · 끝나면 저절로 바뀌어요)';
+  const r = await sdExtAsk('rgscan', {}, 20000);
+  btn.disabled = false;
+  box.textContent = r && r.ok ? '🔄 ' + r.opened + '개 키워드를 읽는 중… 결과가 오면 이 화면이 저절로 바뀌어요' : '⛔ ' + ((r && r.message) || '확장 응답 없음');
+  if (r && r.ok) await sdExtAsk('rgauto', { minutes: {{ scan_cfg.auto_min }} }, 3000);
+}
+(function () { const s0 = {{ (scan_cfg.get('at') or '')|tojson }}; setInterval(async () => { try { const j = await (await fetch('/api/rgscan/stamp')).json();
+  if (j.stamp && j.stamp !== s0 && !document.activeElement.matches('input,textarea,select') && !document.querySelector('.rk-pk:checked')) location.reload(); } catch (e) {} }, 6000); })();
+(async function () { const r = await sdExtAsk('ping', {}, 1500); if (r) await sdExtAsk('rgauto', { minutes: {{ scan_cfg.auto_min }} }, 3000); })();
+function rkLabels() {
+  const ids = [...document.querySelectorAll('.rk-pk:checked')].map(x => x.value);
+  if (!ids.length) { sdToast('라벨을 뽑을 입고 건을 체크해 주세요'); return; }
+  window.open('/rocket/labels?ids=' + ids.join(','), '_blank');
+}
+</script>
+{% endblock %}

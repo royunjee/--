@@ -1,0 +1,22 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>바코드 라벨 인쇄</title>
+<style>
+@page{size:A4;margin:0}
+body{margin:0;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+.bar{padding:14px 18px;background:#0f172a;color:#fff;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.bar button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer}
+.sheet{width:210mm;height:297mm;display:grid;grid-template-columns:repeat(4,52.5mm);grid-template-rows:repeat(10,29.7mm);page-break-after:always;box-sizing:border-box}
+.lb{box-sizing:border-box;padding:1.5mm 2.5mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.lb .nm{font-size:7pt;line-height:1.15;max-height:2.4em;overflow:hidden;width:100%}
+.lb .cd{font:600 7.5pt/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;margin-top:.6mm}
+.guide .lb{outline:1px dashed #cbd5e1}
+@media print{.bar{display:none}.guide .lb{outline:none}}
+</style></head><body>
+<div class="bar"><b>🏷 바코드 라벨 {{ labels|length }}장</b> · 3102 폼 (A4 40칸, 52.5×29.7mm) · 인쇄 창에서 <b>배율 100% · 여백 없음</b>
+  <button onclick="window.print()">🖨 인쇄</button>
+  <label style="font-size:14px"><input type="checkbox" checked onchange="document.body.classList.toggle('guide',this.checked)"> 칸 테두리 보기(인쇄엔 안 나옴)</label>
+  {% if skipped %}<span style="color:#fca5a5">바코드 없음/잘못: {{ skipped|join(', ') }}</span>{% endif %}
+  <span style="color:#94a3b8;font-size:13px">처음엔 A4 일반 종이에 한 장 인쇄 → 라벨지에 겹쳐 칸이 맞는지 확인 · 휴대폰 바코드 앱으로 찍어서 숫자 확인</span></div>
+{% for chunk in labels|batch(40) %}<div class="sheet">{% for l in chunk %}<div class="lb">{{ l.svg|safe }}<div class="cd">{{ l.code }}</div><div class="nm">{{ l.name }}{% if l.opt %} · {{ l.opt }}{% endif %}</div></div>{% endfor %}</div>{% endfor %}
+{% if not labels %}<p style="padding:20px">인쇄할 라벨이 없어요. 입고 건에 바코드 숫자를 넣고 저장했는지 확인해 주세요.</p>{% endif %}
+<script>document.body.classList.add('guide')</script>
+</body></html>

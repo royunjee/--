@@ -1,0 +1,40 @@
+<style>
+body{overflow-x:hidden}
+/* v99 작업 공간 디자인: 남색 사이드바 · 흰 카드 · 큰 제목 · 숫자 카드 · 단계 알약 */
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:calc(100vh - 60px);width:100vw;margin-left:calc(50% - 50vw);margin-top:-12px;box-sizing:border-box}
+.ws *{box-sizing:border-box}.ws input[type=checkbox]{width:auto;margin-right:6px}.ws-main,.ws-grid>*{min-width:0}
+.ws-side{background:#0f172a;color:#e2e8f0;padding:26px 12px}
+.ws-side .brand{padding:0 12px 18px}.ws-side .brand b{font-size:22px;color:#fff;display:block}.ws-side .brand small{font-size:11px;letter-spacing:.08em;color:#94a3b8}
+.ws-side a{display:block;color:#cbd5e1;text-decoration:none;padding:12px 14px;border-radius:12px;margin:3px 0;font-weight:600;font-size:15px}
+.ws-side a:hover{background:#1e293b;color:#fff}.ws-side a.on{background:#2563eb;color:#fff}
+.ws-side .sep{border-top:1px solid #1e293b;margin:12px 6px}
+.ws-main{padding:28px 34px;background:#f5f7fb}
+.ws-eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;color:#3b82f6;text-transform:uppercase}
+.ws-title{font-size:30px;font-weight:800;margin:6px 0 6px;color:#0f172a}
+.ws-sub{color:#64748b;margin:0 0 16px}
+.ws-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.ws-btn{display:inline-flex;align-items:center;gap:6px;border-radius:12px;padding:11px 18px;font-weight:700;font-size:15px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;text-decoration:none;cursor:pointer}
+.ws-btn.pri{background:#2563eb;border-color:#2563eb;color:#fff}.ws-btn.ok{background:#16a34a;border-color:#16a34a;color:#fff}.ws-btn.sm{padding:6px 11px;font-size:13px;border-radius:9px}
+.ws-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+.ws-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px 20px}
+.ws-kpi .l{color:#64748b;font-size:14px}.ws-kpi .n{font-size:30px;font-weight:800;color:#0f172a;margin:6px 0 2px}.ws-kpi .s{color:#94a3b8;font-size:13px}
+.ws-kpi.warn .n{color:#dc2626}.ws-kpi.good .n{color:#16a34a}
+.ws-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
+.ws-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;padding:22px 24px;margin-bottom:16px}
+.ws-card h3{margin:0 0 6px;font-size:20px;color:#0f172a}.ws-card .d{color:#64748b;font-size:14px;margin:0 0 12px}
+.ws-pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ws-pill{display:inline-block;padding:7px 12px;border-radius:10px;background:#f1f5f9;color:#475569;font-size:13px;font-weight:600;text-decoration:none}
+.ws-pill.on{background:#dbeafe;color:#1d4ed8;font-weight:800}
+.ws-link{display:inline-flex;white-space:nowrap;align-items:center;gap:4px;padding:9px 13px;border-radius:11px;border:1px solid #c7d2fe;background:#f8faff;color:#1e3a8a;font-weight:700;font-size:14px;text-decoration:none;margin:0 6px 8px 0}
+.ws-link:hover{background:#e0e7ff}
+.ws-note{background:#eff6ff;border-radius:12px;padding:12px 14px;color:#1e3a8a;font-size:14px;line-height:1.6}
+.ws-warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:12px 14px;color:#9a3412;font-size:14px;line-height:1.6}
+.ws-table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.ws-table th{text-align:left;color:#64748b;font-weight:700;font-size:13px;padding:9px 8px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+.ws-table td{padding:9px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+.ws-table input,.ws-table select{padding:5px 7px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;width:auto}.ws-table select{min-width:128px}.ws-table th{white-space:nowrap}
+.ws-tag{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#f1f5f9;color:#475569}
+.ws-tag.red{background:#fee2e2;color:#b91c1c}.ws-tag.green{background:#dcfce7;color:#15803d}.ws-tag.blue{background:#dbeafe;color:#1d4ed8}.ws-tag.amber{background:#fef3c7;color:#92400e}
+@media (max-width:900px){.ws{grid-template-columns:1fr}.ws-side{display:flex;flex-wrap:wrap;gap:4px;padding:10px}.ws-side .brand,.ws-side .sep{display:none}.ws-side a{padding:8px 10px;font-size:13px}.ws-grid{grid-template-columns:1fr}.ws-main{padding:16px}}
+@media print{.ws-side,header,.no-print{display:none!important}.ws{display:block;margin:0}.ws-main{padding:0;background:#fff}}
+</style>

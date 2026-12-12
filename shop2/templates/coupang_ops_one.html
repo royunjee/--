@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% block body %}{% set cp_tab = '/coupang/ops' %}{% include '_cptabs.html' %}
+<p><a href="/coupang/ops">← 쿠팡 운영실</a></p>
+{% if err %}<div class="card"><div class="warn">⛔ 쿠팡에서 상품 {{ spid }}을 불러오지 못했어요: {{ err }}</div></div>
+{% else %}
+<div class="card" style="border-left:5px solid #f97316"><h2>🛒 {{ d['상품명'] }} <span class="muted">쿠팡 상품ID {{ d['상품ID'] }}</span></h2>
+  <div class="kpi"><div>상태 <b>{{ d['상태'] or '-' }}</b></div><div>출고 소요일 <b>{{ d['출고 소요일'] }}일</b></div><div>옵션 <b>{{ d['옵션']|length }}개</b></div><div>브랜드 <b style="font-size:17px">{{ d['브랜드'] or '없음' }}</b></div></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end;margin-top:14px">
+    <form method="post" action="/coupang/ops/{{ spid }}/approve" onsubmit="return confirm('쿠팡에 판매 승인을 요청할까요? 승인되면 바로 판매가 시작돼요.')">
+      <button class="btn" {{ 'disabled style=opacity:.45 title="이미 승인됨"'|safe if '승인완료' in d['상태'] }}>✅ 판매 승인 요청 (등록하기)</button></form>
+    <form method="post" action="/coupang/ops/{{ spid }}/ship_days" style="display:flex;gap:6px;align-items:end" onsubmit="return confirm('출고 소요일을 바꿀까요? 쿠팡이 다시 심사할 수 있어요.')">
+      <div><label>출고 소요일 (배송일)</label><input name="days" value="{{ d['출고 소요일'] if d['출고 소요일'] is number else 3 }}" style="width:80px"></div><button class="btn gray">📅 배송일 바꾸기</button></form>
+    {% if mine %}<a class="btn gray" href="/product/{{ mine.id }}">내 프로그램 상품 {{ mine.sku }} (상세페이지·원가)</a>
+    <form method="post" action="/studio/build" style="display:inline"><input type="hidden" name="ids" value="{{ mine.id }}"><button class="btn" style="background:#7c3aed">🛠 상세페이지 자동 제작</button></form>{% endif %}
+    <a class="btn gray" href="/coupang/winner">🏆 위너 가격</a>
+  </div>
+</div>
+<div class="card"><h2>💲 가격 · 📦 재고 · 판매 중지/재개 <span class="muted">(옵션별)</span></h2>
+  {% set vids = d['옵션']|selectattr('옵션ID')|map(attribute='옵션ID')|join(',') %}
+  {% if vids %}<form method="post" action="/coupang/ops/{{ spid }}/price_all" style="display:flex;gap:8px;align-items:end;margin-bottom:12px" onsubmit="return confirm('모든 옵션 가격을 바꿀까요?')">
+    <input type="hidden" name="vids" value="{{ vids }}"><div><label>모든 옵션 한 번에 가격</label><input name="price" style="width:150px" placeholder="예: 25900"></div><button class="btn">💲 전체 가격 바꾸기</button>
+    {% if props %}<span class="muted">추천: {% for x in props %}{{ x['이름'].split(' (')[0] }} <b>{{ x['판매가']|won }}</b> (이익 {{ x['순이익']|won if x['순이익'] else '0원' }}){{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}</form>{% endif %}
+  <table><tr><th>옵션</th><th>옵션ID</th><th>판매가</th><th>재고</th><th>판매 상태</th><th>가격 바꾸기</th><th>재고 바꾸기</th><th></th></tr>
+  {% for o in d['옵션'] %}<tr><td>{{ o['옵션'] }}</td><td>{{ o['옵션ID'] or '-' }}</td><td>{{ o['판매가']|won }}</td><td>{{ o['재고'] if o['재고'] is not none else '-' }}</td>
+    <td class="{{ 'good' if o['판매 상태']=='판매중' else ('bad' if o['판매 상태']=='판매중지' else '') }}">{{ o['판매 상태'] }}</td>
+    {% if o['옵션ID'] %}
+    <td><form method="post" action="/coupang/ops/{{ spid }}/price" style="display:flex;gap:4px"><input type="hidden" name="vid" value="{{ o['옵션ID'] }}"><input name="price" value="{{ o['판매가'] or '' }}" style="width:100px"><button class="btn gray" style="padding:6px 10px">저장</button></form></td>
+    <td><form method="post" action="/coupang/ops/{{ spid }}/stock" style="display:flex;gap:4px"><input type="hidden" name="vid" value="{{ o['옵션ID'] }}"><input name="qty" value="{{ o['재고'] if o['재고'] is not none else '' }}" style="width:70px"><button class="btn gray" style="padding:6px 10px">저장</button></form></td>
+    <td><form method="post" action="/coupang/ops/{{ spid }}/sale" onsubmit="return confirm('바꿀까요?')"><input type="hidden" name="vid" value="{{ o['옵션ID'] }}">
+      {% if o['판매 상태']=='판매중지' %}<input type="hidden" name="on" value="1"><button class="btn gray" style="padding:6px 10px">▶ 판매 재개</button>
+      {% else %}<input type="hidden" name="on" value="0"><button class="btn red" style="padding:6px 10px">⏸ 판매 중지</button>{% endif %}</form></td>
+    {% else %}<td colspan="3" class="muted">쿠팡 승인 후 옵션ID가 생기면 바꿀 수 있어요</td>{% endif %}</tr>{% endfor %}</table>
+  <p class="muted">모든 변경은 버튼을 누를 때만 쿠팡에 보내요. 가격은 10원 단위. 목록 조회는 사장님 키로 확인됨 · 가격·재고·판매 중지·배송일·승인 요청은 첫 실제 사용이에요 (결과는 🧾 기록에 남아요).</p>
+</div>
+{% endif %}
+{% endblock %}

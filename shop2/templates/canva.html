@@ -1,0 +1,95 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.cv-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.cv-slot{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:14px;padding:12px}
+.cv-slot h4{margin:0 0 2px;font-size:15px}.cv-slot .d{font-size:12px;color:#64748b;margin:0 0 8px}
+.cv-thumb{display:flex;gap:8px;align-items:flex-start;margin:6px 0;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:6px}
+.cv-thumb img{width:110px;max-height:150px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid #e2e8f0}
+.cv-thumb form{display:flex;flex-direction:column;gap:3px}
+.cv-thumb button{padding:3px 8px;font-size:12px}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Canva · Detail page pieces</div>
+  <div class="ws-title">상세페이지 템플릿 · 캔바 조각</div>
+  <p class="ws-sub">캔바(무료)로 <b>상품마다 똑같이 들어가는 부분</b>을 만들어 올리면, 프로그램이 상품마다 사진·상품명·포인트·색상·사이즈표를 그 사이에 넣어 <b>상세페이지를 자동으로</b> 만들어요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:14px">{{ msg }}</div>{% endif %}
+
+
+  <div class="ws-card" id="tpl" style="border-left:5px solid {{ tpl.accent or '#c46a2b' }}"><h3>🧩 캔바풍 템플릿 {{ tpl_ids|length }}가지 (프로그램이 사진·글을 자동으로 채워요)</h3>
+    <p class="d">사장님 캔바 상세페이지들의 <b>페이지 흐름</b>을 모아서 만든 프로그램 템플릿이에요 (캔바 파일·견본 사진·예시 후기는 안 써요). 상품 사진이 칸마다 자동으로 들어가고,
+      <b>글꼴·색·문구</b>는 여기서, <b>사진 순서·상품별 글꼴·템플릿 고르기</b>는 상품 화면에서 바꿔요.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:0 0 16px">
+      {% for tid in tpl_ids %}<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px"><b>{{ tpl_names[tid] }}</b><p class="d" style="margin:6px 0 8px;font-size:12px">{{ tpl_desc[tid] }}</p>
+        <a class="ws-btn sm" href="/tpl/preview?tid={{ tid }}" target="_blank" rel="noopener" data-newwin="1">👀 미리보기</a></div>{% endfor %}
+    </div>
+    <form method="post" action="/tpl/settings">
+      <div class="grid">
+        <div><label>스토어 이름 (표지·소개에 들어가요)</label><input name="brand" value="{{ tpl.brand }}" placeholder="예: 라라 숨"></div>
+        <div><label>영문 이름 (표지 영문 제목)</label><input name="brand_en" value="{{ tpl.brand_en }}" placeholder="예: SOOM"></div>
+        <div><label>표지 윗줄 작은 글씨</label><input name="eyebrow" value="{{ tpl.eyebrow }}" placeholder="비우면 카테고리 (예: 요가복)"></div>
+        <div><label>제목 글꼴</label><select name="font_title">{% for k, f in tpl_fonts.items() %}<option value="{{ k }}" {{ 'selected' if k == tpl.font_title }}>{{ f[0] }}</option>{% endfor %}</select></div>
+        <div><label>본문 글꼴</label><select name="font_body">{% for k, f in tpl_fonts.items() %}<option value="{{ k }}" {{ 'selected' if k == tpl.font_body }}>{{ f[0] }}</option>{% endfor %}</select></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><div><label>강조색</label><input type="color" name="accent" value="{{ tpl.accent or '#c46a2b' }}" style="height:40px;padding:2px"><label style="font-weight:400;font-size:12px"><input type="checkbox" name="accent_default" value="1" style="width:auto" {{ 'checked' if not tpl.accent }}> 템플릿 기본색</label></div>
+          <div><label>바탕색</label><input type="color" name="cream" value="{{ tpl.cream or '#f7f4ee' }}" style="height:40px;padding:2px"><label style="font-weight:400;font-size:12px"><input type="checkbox" name="cream_default" value="1" style="width:auto" {{ 'checked' if not tpl.cream }}> 템플릿 기본색</label></div></div>
+        <div style="grid-column:span 2"><label>마무리 사진 위 문구</label><input name="closing" value="{{ tpl.closing }}" placeholder="예: 매일의 움직임을 위한 선택을 시작하세요."></div>
+        <div><label>안내 제목</label><input name="care_title" value="{{ tpl.care_title }}"></div>
+        <div style="grid-column:1/-1"><label>안내 문구 (한 줄에 하나 · 비우면 카테고리 기본 문구)</label><textarea name="care" rows="4">{{ tpl.care }}</textarea></div>
+      </div>
+      <button class="ws-btn pri" style="margin-top:10px">💾 저장</button>
+    </form>
+    <p class="muted" style="margin:10px 0 0">글꼴은 구글 무료 글꼴(OFL)이에요. 인터넷이 안 되면 기본 고딕으로 보여요. 캔바 견본 모델 사진은 쓰지 않고 <b>사장님 상품 사진만</b> 넣어요.</p>
+  </div>
+  <div class="ws-card"><h3>🧭 캔바에서 만드는 법 (무료)</h3>
+    <ol style="margin:0;padding-left:20px;line-height:1.9">
+      <li>캔바 → <b>디자인 만들기 → 사용자 지정 크기</b> → 가로 <b>860</b> × 세로 원하는 만큼 (배너는 400~600, 안내문은 1000~1600 정도)</li>
+      <li>상품마다 같은 내용만 꾸며요: 스토어 배너, "이런 분께 추천해요", 사이즈 재는 법, 배송·교환·반품 안내 등. <b>상품 이름·가격은 넣지 마세요</b> (프로그램이 넣어요)</li>
+      <li><b>공유 → 다운로드 → PNG 또는 JPG</b> → 아래 칸에 올리기. 크기가 달라도 가로 860px로 자동으로 맞춰요.</li>
+      <li>상품 화면에서 <b>[🛠 자동 제작]</b>을 누르면 조각이 들어간 상세페이지가 나와요 → <b>🖼 JPG로 내려받기</b>로 쿠팡에 올려요.</li>
+    </ol>
+    <div class="ws-warn" style="margin-top:10px">캔바 무료 템플릿·사진의 사용 조건은 캔바 약관을 따라요. 다른 판매자 상세페이지를 그대로 따라 만들지는 마세요.
+      조각은 사진 안에 글자가 들어가 있어서 쿠팡이 글자로 읽지 못해요 → 중요한 정보(소재·사이즈)는 프로그램이 넣는 표로 남겨 둘게요.</div>
+  </div>
+
+  <div class="ws-card"><h3>➕ 새 조각 세트</h3><p class="d">상품 종류마다 다른 세트를 둘 수 있어요 (예: 요가복용, 생활용품용).</p>
+    <form method="post" action="/canva/set" style="display:flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="act" value="new">
+      <input name="name" placeholder="예: 요가복 기본" style="max-width:280px"><button class="ws-btn pri">만들기</button></form>
+  </div>
+
+  {% for sid, s in d.sets.items() %}
+  <div class="ws-card" id="{{ sid }}" style="border-left:5px solid {{ '#16a34a' if sid == d.default else '#cbd5e1' }}">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h3 style="margin:0">🎨 {{ s.name }} {% if sid == d.default %}<span class="ws-tag green">기본 세트</span>{% endif %} <span class="muted" style="font-size:13px;font-weight:400">조각 {{ count(s) }}장</span></h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="ws-btn sm" href="/canva/preview?sid={{ sid }}" target="_blank" rel="noopener" data-newwin="1">👀 미리보기</a>
+        {% if sid != d.default %}<form method="post" action="/canva/set"><input type="hidden" name="sid" value="{{ sid }}"><button class="ws-btn sm ok" name="act" value="default">기본으로</button></form>{% endif %}
+        <form method="post" action="/canva/set" style="display:flex;gap:4px"><input type="hidden" name="sid" value="{{ sid }}"><input name="name" value="{{ s.name }}" style="width:140px;padding:4px 8px"><button class="ws-btn sm" name="act" value="rename">이름</button></form>
+        <form method="post" action="/canva/set" onsubmit="return confirm('이 세트와 조각 이미지를 지울까요?')"><input type="hidden" name="sid" value="{{ sid }}"><button class="ws-btn sm" name="act" value="delete">🗑 세트 지우기</button></form>
+      </div>
+    </div>
+    <div class="cv-slots">
+      {% for k, lab, desc in slots %}{% set lst = s.slots.get(k, []) %}
+      <div class="cv-slot"><h4>{{ lab }} <span class="muted" style="font-weight:400">{{ lst|length }}장</span></h4><p class="d">{{ desc }}</p>
+        {% for x in lst %}<div class="cv-thumb"><img src="/media/{{ x.file }}" alt=""><div style="flex:1;font-size:12px;color:#64748b">{{ x.src[:24] }}<br>860×{{ x.h }}</div>
+          <form method="post" action="/canva/piece"><input type="hidden" name="sid" value="{{ sid }}"><input type="hidden" name="slot" value="{{ k }}"><input type="hidden" name="i" value="{{ loop.index0 }}">
+            {% if not loop.first %}<button class="ws-btn sm" name="act" value="up">▲</button>{% endif %}{% if not loop.last %}<button class="ws-btn sm" name="act" value="down">▼</button>{% endif %}<button class="ws-btn sm" name="act" value="delete">🗑</button></form></div>{% endfor %}
+        <form method="post" action="/canva/upload" enctype="multipart/form-data" style="margin-top:8px"><input type="hidden" name="sid" value="{{ sid }}"><input type="hidden" name="slot" value="{{ k }}">
+          <input type="file" name="files" accept="image/png,image/jpeg,image/webp" multiple style="font-size:12px;padding:4px"><button class="ws-btn sm pri" style="margin-top:6px">⬆ 올리기</button></form>
+      </div>{% endfor %}
+    </div>
+  </div>
+  {% else %}<div class="ws-note">아직 세트가 없어요. 위에서 세트를 하나 만들고 캔바 이미지를 올려 보세요.</div>{% endfor %}
+
+  {% if d.sets and prods %}
+  <div class="ws-card" id="pick"><h3>🧩 상품별 세트</h3><p class="d">기본은 <b>기본 세트</b>가 들어가요. 상품마다 다른 세트를 고르거나 빼려면 체크 → 선택 → 적용. 바꾼 뒤 상품에서 <b>[🛠 자동 제작]</b>을 다시 눌러야 반영돼요.</p>
+    <form method="post" action="/canva/pick"><input type="hidden" name="back" value="/canva#pick">
+      <div style="max-height:360px;overflow:auto"><table class="ws-table"><tr><th></th><th>상품</th><th>지금 세트</th></tr>
+        {% for p in prods %}{% set cur = set_for(d, p.id) %}<tr><td><input type="checkbox" name="ids" value="{{ p.id }}" style="width:auto"></td><td>{{ (p.coupang_name or p.keyword)[:40] }} <span class="muted">{{ p.sku }}</span></td>
+          <td>{{ d.sets[cur].name if cur else '— 안 씀' }}{% if d.pick.get(p.id|string) %} <span class="ws-tag">직접 고름</span>{% endif %}</td></tr>{% endfor %}</table></div>
+      <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
+        <select name="set" style="max-width:240px"><option value="default">기본 세트 따르기</option>{% for sid, s in d.sets.items() %}<option value="{{ sid }}">{{ s.name }}</option>{% endfor %}<option value="none">캔바 조각 안 씀</option></select>
+        <button class="ws-btn pri">체크한 상품에 적용</button></div>
+    </form>
+  </div>{% endif %}
+</main></div>
+{% endblock %}

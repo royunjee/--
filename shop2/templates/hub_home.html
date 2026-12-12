@@ -1,0 +1,41 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.hm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:18px}
+.hm-card{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:18px;text-decoration:none;color:#0f172a;border-top:5px solid #cbd5e1;transition:transform .08s,box-shadow .08s}
+.hm-card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.08)}
+.hm-card.red{border-top-color:#dc2626}.hm-card.amber{border-top-color:#f59e0b}.hm-card.green{border-top-color:#16a34a}
+.hm-card .i{font-size:28px}.hm-card .t{font-size:17px;font-weight:800}.hm-card .n{font-size:22px;font-weight:800;color:#1e3a8a}
+.hm-card.red .n{color:#b91c1c}.hm-card.green .n{color:#15803d}.hm-card .d{font-size:13px;color:#64748b}
+.hm-todo a{display:flex;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid #f1f5f9;text-decoration:none;color:#0f172a}
+.hm-todo a:last-child{border-bottom:0}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Home</div>
+  <div class="ws-title">자주 쓰는 것</div>
+  <p class="ws-sub">매일 쓰는 8가지만 모았어요. 누르면 그 화면으로 바로 가요. 나머지 기능은 맨 아래 [전체 기능]에 그대로 있어요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:14px">{{ msg }}</div>{% endif %}
+
+  <div class="hm-cards">
+    {% for icon, title, url, num, desc, lv in cards %}<a class="hm-card {{ lv }}" href="{{ url }}">
+      <span class="i">{{ icon }}</span><span class="t">{{ title }}</span>{% if num %}<span class="n">{{ num }}</span>{% endif %}<span class="d">{{ desc }} →</span></a>{% endfor %}
+  </div>
+
+  <div class="ws-grid">
+    <div class="ws-card" style="margin:0"><h3>📋 지금 할 일 {% if n_todo > todo|length %}<a href="/today" style="font-size:13px;font-weight:600;margin-left:6px">전체 {{ n_todo }}개 보기 →</a>{% endif %}</h3>
+      {% if todo %}<div class="hm-todo">{% for t in todo %}<a href="{{ t.url }}" {% if t.url.startswith('http') %}target="_blank" rel="noopener" data-noframe="1"{% endif %}>
+        <span>{{ t.icon }} {{ t.title }}<br><small style="color:#64748b">{{ t.hint }}</small></span><span class="ws-tag {{ t.level }}" style="align-self:center">{{ t.n }}</span></a>{% endfor %}</div>
+      {% else %}<p class="d">🎉 밀린 일이 없어요.</p>{% endif %}
+    </div>
+    <div class="ws-card" style="margin:0"><h3>🔗 자주 가는 사이트</h3>
+      {% for n, u in [('🇨🇳 차이나꾹 신청내역', 'https://chinaggook.domeggook.com/home/leaving/list.php?s=32'), ('🛒 쿠팡 WING', 'https://wing.coupang.com/'), ('🟢 스마트스토어센터', 'https://sell.smartstore.naver.com/'), ('11번가 셀러오피스', 'https://soffice.11st.co.kr/'), ('ESM PLUS (G마켓·옥션)', 'https://www.esmplus.com/'), ('🚚 아이엠스피드', 'https://imspeed.kr/'), ('✳ ChatGPT', 'https://chatgpt.com/')] %}<a class="ws-link" href="{{ u }}" target="_blank" rel="noopener" data-noframe="1">{{ n }} ↗</a>{% endfor %}
+    </div>
+  </div>
+
+  <details class="ws-card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:800;font-size:16px">▦ 전체 기능 (가끔 쓰는 것)</summary>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:12px">
+      {% for u, n in [('/', '📋 상품 목록'), ('/product/new', '➕ 상품 추가'), ('/content', '🎨 상세페이지·콘텐츠'), ('/calc', '🧮 마진 계산'), ('/chinaggook', '🇨🇳 차이나꾹 상품 검색'), ('/buy', '🧾 구매 목록'), ('/shipments', '📦 대량발주·배송·취소'), ('/hub/speed', '🚚 아이엠스피드 상황실'), ('/wholesale', '🏬 국내 도매처'), ('/wholesale/compare', '🏆 배송비 포함 최저가'), ('/coupang', '🚀 쿠팡 등록·연동'), ('/coupang/winner', '🏆 아이템위너·가격'), ('/coupang/fulfill', '📦 쿠팡 주문·발송'), ('/coupang/ops', '📊 쿠팡 운영 현황'), ('/market-hub', '🌐 마켓 통합 관리'), ('/keywords', '🔎 키워드 분석'), ('/plan', '🗺 판로 확장 전략'), ('/logs', '📜 작업 기록'), ('/hub-classic', '▦ 예전 통합 작업실')] %}<a class="ws-link" href="{{ u }}" style="margin:0">{{ n }}</a>{% endfor %}
+    </div>
+  </details>
+</main></div>
+{% endblock %}

@@ -1,0 +1,16 @@
+<div class="card"><h2 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">🧰 바로가기
+  <form method="post" action="/open_mode" style="display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:400">
+    <input type="hidden" name="back" value="/"><span class="muted">칸 누르면</span>
+    <select name="tools" onchange="this.form.back.value=location.pathname;this.form.submit()" style="width:auto;padding:3px 6px;font-size:13px"><option value="new" {{ 'selected' if om.tools == 'new' }}>⧉ 다른 창 (기본)</option><option value="same" {{ 'selected' if om.tools == 'same' }}>▭ 이 창</option><option value="half" {{ 'selected' if om.tools == 'half' }}>◧ 반쪽 창</option></select></form>
+  <span class="muted" style="font-size:12px;font-weight:400">· 칸 아래 작은 아이콘: ▭ 이 창 · ◧ 반쪽 · ⧉ 다른 창 · 이 창에서 연 뒤 돌아오기 = 오른쪽 위 [← 뒤로 · 🛒 쇼핑몰]</span></h2>
+  <div class="tools">
+  {% for grp, items in tools %}<div class="tgrp"><div class="tgh">{{ grp }}</div><div class="tgi">
+    {% for icon, name, url, note in items %}<div class="tw"><a class="tile2" href="{{ url }}" {{ ('target="_blank" rel="noopener"' if url.startswith('http') else 'style="border-color:#f97316"')|safe }} title="{{ note }}"><span>{{ icon }}</span><b>{{ name }}</b><i>{{ note }}</i></a>{% if url.startswith('http') %}<div class="nwr"><a class="nw" href="{{ url }}" data-same="1" title="이 창에서 열기">▭ 이 창</a><a class="nw" href="{{ url }}" data-half="1" title="화면 반쪽 창으로 (왼쪽 쇼핑몰 · 오른쪽 이 사이트)">◧ 반쪽</a><a class="nw" href="{{ url }}" data-newwin="1" title="크롬 새 창으로">⧉ 다른 창</a></div>{% endif %}</div>{% endfor %}
+  </div></div>{% endfor %}
+  </div>
+</div>
+<style>.tools{display:grid;gap:12px}.tgh{font-weight:800;font-size:13px;color:#475569;margin-bottom:6px}
+.tgi{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tile2{display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 8px;text-decoration:none;color:#1e293b;text-align:center}
+.tile2 span{font-size:26px}.tile2 b{font-size:14px}.tile2 i{font-style:normal;font-size:11px;color:#64748b}.tw{display:flex;flex-direction:column}.tw .tile2{flex:1}.nw{margin-top:3px;text-align:center;font-size:11px;color:#64748b;text-decoration:none;padding:2px}.nw:hover{color:#f97316}.nwr{display:flex;justify-content:center;gap:10px}
+.tile2:hover{border-color:#f97316;background:#fff7ed}</style>

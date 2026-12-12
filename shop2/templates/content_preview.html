@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block body %}
+<p><a href="/content">← 콘텐츠 등록 관리실</a></p>
+<div style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap">
+  <div style="width:395px;border:10px solid #111;border-radius:36px;overflow:hidden;background:#fff;box-shadow:0 8px 30px rgba(0,0,0,.2)">
+    <div style="height:640px;overflow-y:auto">
+      <div style="padding:12px 14px;border-bottom:1px solid #eee"><b style="font-size:15px">{{ p.coupang_name or p.keyword }}</b><br>
+        <span style="color:#e11d48;font-weight:800;font-size:18px">{{ p.sell_price|won }}</span></div>
+      {% if v %}<video src="/media/{{ v.stored }}" poster="/media/{{ v.thumb }}" controls playsinline style="width:100%;display:block;background:#000"></video>{% endif %}
+      {% if kind == 'html' %}<iframe sandbox srcdoc="{{ html_src }}" style="width:100%;height:1200px;border:0"></iframe>{% else %}{{ body|safe }}{% endif %}
+    </div>
+  </div>
+  <div style="flex:1;min-width:320px">
+    <div class="card"><h2>{{ p.sku }} · {{ p.coupang_name or p.keyword }}</h2>
+      <p>상태: <b class="{{ 'good' if r.state in ('등록 성공','테스트 통과') else ('bad' if r.state in ('등록 실패','수정 필요') else '') }}">{{ r.state }}</b> {% if r.approved %}· ✅ 승인됨{% endif %}</p>
+      {% if r.issues %}<div class="warn">{{ r.issues|join(' · ') }}</div>{% endif %}
+      <table><tr><th>판매가</th><td>{{ p.sell_price|won }}</td></tr><tr><th>옵션</th><td>{{ p.options or '-' }}</td></tr><tr><th>재고</th><td>{{ p.stock or 0 }}</td></tr>
+      <tr><th>상세페이지</th><td>{% if kind == 'images' %}이미지 {{ r.d_files|length }}장{% elif kind == 'html' %}HTML{% else %}없음{% endif %}
+        {% for f in r.d_files %}<div class="muted">{{ f.filename }} · {{ f.width }}×{{ f.height }} · {{ mb(f.size) }}
+          <form method="post" action="/content/delete" style="display:inline"><input type="hidden" name="fid" value="{{ f.id }}"><input type="hidden" name="next" value="/content/preview/{{ p.id }}"><button class="btn red" style="padding:2px 8px;font-size:12px">빼기</button></form></div>{% endfor %}</td></tr>
+      <tr><th>영상</th><td>{% if v %}{{ v.filename }} · {{ v.duration }}초 · {{ v.width }}×{{ v.height }} · {{ mb(v.size) }}<br><span class="muted">{{ '' if video_ok else '쿠팡 업로드 안 함 (API 방식 미확인) — WING에서 직접' }}</span>{% else %}없음{% endif %}</td></tr></table>
+    </div>
+    <form class="card" method="post" action="/content/replace/{{ p.id }}" enctype="multipart/form-data"><h2>🔄 상세페이지 교체</h2>
+      <input type="hidden" name="kind" value="detail"><input type="file" name="files" multiple accept=".jpg,.jpeg,.png,.html,.htm"><p><button class="btn gray">교체하기</button></p></form>
+    <form class="card" method="post" action="/content/replace/{{ p.id }}" enctype="multipart/form-data"><h2>🔄 영상 교체</h2>
+      <input type="hidden" name="kind" value="video"><input type="file" name="files" accept=".mp4"><p><button class="btn gray">교체하기</button></p></form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.ar-opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 16px}
+.ar-t{width:100%;border-collapse:collapse}.ar-t td,.ar-t th{padding:7px 8px;border-bottom:1px solid #e2e8f0;font-size:14px;vertical-align:middle}
+.ar-t img{width:44px;height:44px;object-fit:cover;border-radius:6px;background:#e2e8f0}
+.ar-st{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;background:#e2e8f0}
+.ar-st.ok{background:#dcfce7;color:#166534}.ar-st.bad{background:#fee2e2;color:#991b1b}.ar-st.run{background:#dbeafe;color:#1d4ed8}.ar-st.done{background:#0f172a;color:#fff}
+.ar-steps span{font-size:12px;margin-right:6px;color:#64748b}
+.ar-log{font-size:12px;color:#475569;max-width:420px}
+@media(max-width:900px){.ar-opts{grid-template-columns:1fr 1fr}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Auto Listing</div>
+  <div class="ws-title">🚀 자동 상품등록</div>
+  <p class="ws-sub">상품을 체크하고 [자동으로 준비]를 누르면 차례로 <b>추천 판매가 → 상세페이지(사진 보고 GPT) → 쿠팡 기준·폰트 검사</b>까지 해서 '등록 준비 완료'로 만들어 둬요.
+    마지막 [모두 등록]은 사장님이 눌러야 실행돼요. 쿠팡 등록 모드: <b>{{ '테스트 (키 연결 전 · 보내지 않음)' if mode == 'test' else '실제 (임시저장)' }}</b></p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+
+  <div class="ws-card"><h3>① 옵션</h3>
+    <div class="ar-opts">
+      <div><label>상세페이지 만들기</label><select id="arDetail">{% for k, v in modes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <small class="muted">AI: {{ st.name }} {{ '✅ 키 있음' if st['keys'][st.provider] else '· 키 없으면 자동으로 기본 문구' }}</small></div>
+      <div><label>디자인</label><select id="arTpl"><option value="auto">자동 (카테고리에 맞게)</option>{% for t, n in tpls %}<option value="{{ t }}">{{ n }}</option>{% endfor %}</select></div>
+      <div><label>쿠팡 판매 방식</label><select id="arSell"><option>일반</option><option>로켓그로스</option></select></div>
+      <div><label>같이 올릴 곳</label>
+        <label style="font-weight:500"><input type="checkbox" id="arCp" checked style="width:auto"> 쿠팡</label>
+        <label style="font-weight:500"><input type="checkbox" id="arNaver" style="width:auto"> 스마트스토어 (API)</label>
+        <label style="font-weight:500"><input type="checkbox" id="arSt11" style="width:auto"> 11번가 (API)</label>
+        <small class="muted">지마켓·옥션은 💬 GPT 창에 "ESM PLUS에 올려줘"</small></div>
+      <div><label>🎬 영상도 같이 만들기</label><label style="font-weight:500"><input type="checkbox" id="arVideo" style="width:auto"> 상품마다 홍보 영상</label>
+        <select id="arVRatio"><option value="shorts">쇼츠 세로 9:16</option><option value="square">정사각 1:1</option><option value="wide">가로 16:9</option></select></div>
+    </div>
+  </div>
+
+  <div class="ws-card"><h3>② 상품 고르기 <small class="muted">({{ prods|length }}개)</small></h3>
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap"><button class="ws-btn sm" onclick="arCheck(true)">전체 선택</button><button class="ws-btn sm" onclick="arCheck(false)">선택 해제</button>
+      <button class="ws-btn sm" onclick="arCheckNot()">아직 안 올린 것만</button><span style="flex:1"></span><button class="ws-btn pri" id="arStart">🚀 자동으로 준비</button></div>
+    <table class="ar-t"><thead><tr><th></th><th></th><th>상품</th><th>판매가</th><th>상세</th><th>쿠팡</th></tr></thead><tbody>
+    {% for p in prods %}<tr><td><input type="checkbox" class="arPick" value="{{ p.id }}" data-st="{{ p.status }}" style="width:auto"></td><td><img src="{{ (p.images or [''])[0] }}" alt="" onerror="this.style.visibility='hidden'"></td>
+      <td><a href="/product/{{ p.id }}">{{ p.sku }}</a> {{ (p.coupang_name or p.keyword)[:40] }}</td><td>{{ p.sell_price|won }}</td><td>{{ p.detail_status or '없음' }}</td><td>{{ p.status }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">상품이 없어요. 아래 후보를 상품으로 만들거나 💬 GPT 창에 "팔 만한 상품 찾아줘"라고 해 보세요.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+
+  <div class="ws-card" id="arJob" style="display:none"><h3>③ 진행 상황 <small class="muted" id="arJobInfo"></small></h3>
+    <table class="ar-t"><thead><tr><th></th><th>상품</th><th>단계</th><th>상태</th><th>최근 기록</th></tr></thead><tbody id="arRows"></tbody></table>
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center;flex-wrap:wrap"><button class="ws-btn ok" id="arApprove" disabled>✅ 등록 준비 완료된 상품 모두 등록 (승인)</button>
+      <button class="ws-btn sm" id="arStop">멈추기</button><span id="arResult" class="muted"></span></div>
+  </div>
+
+  <div class="ws-card"><h3>💡 AI 상품 찾기 후보 <small class="muted">(💬 GPT 창에 "원가 낮고 쿠팡에서 비싸게 팔 수 있는 상품 찾아줘" → 여기 쌓여요)</small></h3>
+    <table class="ar-t"><thead><tr><th></th><th>후보</th><th>원가(위안)</th><th>쿠팡 중간가</th><th>예상 순이익</th><th>판정</th><th></th></tr></thead><tbody>
+    {% for cd in cands %}<tr><td>{% if cd.image %}<img src="{{ cd.image }}" alt="" onerror="this.style.visibility='hidden'">{% endif %}</td>
+      <td>{{ cd.title[:40] }} {% if cd.source_url %}<a href="{{ cd.source_url }}" target="_blank" rel="noopener" data-noframe="1">원본 ↗</a>{% endif %}</td><td>{{ cd.cost_cny }}</td><td>{{ cd.coupang_mid|won }}</td><td>{{ cd.profit_mid|won }} ({{ cd.rate_mid }}%)</td><td>{{ cd.verdict }}</td>
+      <td><form method="post" action="/autoreg/candidate"><input type="hidden" name="idx" value="{{ loop.index0 }}"><button class="ws-btn sm">상품으로 만들기</button></form></td></tr>
+    {% else %}<tr><td colspan="7" class="muted">아직 후보가 없어요.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</main></div>
+<script>
+function arCheck(on) { document.querySelectorAll('.arPick').forEach(x => x.checked = on); }
+function arCheckNot() { document.querySelectorAll('.arPick').forEach(x => x.checked = x.dataset.st !== '등록됨'); }
+let arJobId = null, arTimer = null;
+const ESC = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('arStart').onclick = async () => {
+  const ids = [...document.querySelectorAll('.arPick:checked')].map(x => x.value);
+  if (!ids.length) return alert('상품을 체크해 주세요');
+  const markets = []; if (document.getElementById('arNaver').checked) markets.push('naver'); if (document.getElementById('arSt11').checked) markets.push('st11');
+  const r = await fetch('/api/autoreg/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, detail: document.getElementById('arDetail').value,
+    template: document.getElementById('arTpl').value, sell_type: document.getElementById('arSell').value, coupang: document.getElementById('arCp').checked, markets, video: document.getElementById('arVideo').checked, video_ratio: document.getElementById('arVRatio').value }) });
+  const j = await r.json(); if (!r.ok) return alert(j.error);
+  arJobId = j.id; document.getElementById('arJob').style.display = ''; document.getElementById('arJob').scrollIntoView({ behavior: 'smooth' }); arPoll();
+};
+const CLS = s => ({ '등록 준비 완료': 'ok', '등록됨': 'done', '테스트 통과': 'ok', '고칠 것 있음': 'bad', '실패': 'bad', '진행 중': 'run' }[s] || '');
+const STATE_KO = { running: '진행 중…', ready: '준비 끝 — 확인 후 등록', registering: '등록 중…', done: '등록 끝' };
+const STEP = v =>({ '완료': '✅', '진행': '⏳', '실패': '⚠️' }[v] || '·');
+async function arPoll() {
+  clearTimeout(arTimer);
+  const jobs = await (await fetch('/api/autoreg/jobs')).json();
+  const job = jobs.find(x => x.id === arJobId) || jobs[0]; if (!job) return;
+  arJobId = job.id; document.getElementById('arJob').style.display = '';
+  const ready = job.items.filter(x => x.status === '등록 준비 완료').length;
+  document.getElementById('arJobInfo').textContent = `${job.created} · ${job.items.length}개 · 준비 완료 ${ready}개 · ${STATE_KO[job.state] || job.state}`;
+  document.getElementById('arRows').innerHTML = job.items.map(it => `<tr><td><img src="${ESC(it.img)}" onerror="this.style.visibility='hidden'"></td><td><a href="/product/${it.pid}">${ESC(it.sku)}</a> ${ESC(it.name).slice(0, 30)}</td>
+    <td class="ar-steps"><span>${STEP(it.steps.price)} 판매가</span><span>${STEP(it.steps.detail)} 상세</span><span>${STEP(it.steps.check)} 검사</span></td>
+    <td><span class="ar-st ${CLS(it.status)}">${ESC(it.status)}</span></td><td class="ar-log">${ESC(it.msg)}${it.problems ? '<br><b>고칠 것:</b> ' + it.problems.map(ESC).join(' / ') + ` <a href="/product/${it.pid}">상품 화면 →</a>` : ''}${it.video ? ` <a href="${it.video}" target="_blank">🎬 영상 보기</a>` : ''}</td></tr>`).join('');
+  document.getElementById('arApprove').disabled = !(job.state === 'ready' && ready);
+  if (job.result) document.getElementById('arResult').textContent = '✅ ' + job.result;
+  if (job.state === 'running' || job.state === 'registering') arTimer = setTimeout(arPoll, 1500);
+}
+document.getElementById('arApprove').onclick = async () => {
+  if (!confirm('등록 준비 완료된 상품을 지금 등록할까요? (쿠팡 키가 없으면 테스트만 해요)')) return;
+  document.getElementById('arApprove').disabled = true; document.getElementById('arResult').textContent = '등록 중…';
+  const r = await fetch(`/api/autoreg/${arJobId}/approve`, { method: 'POST' }); const j = await r.json();
+  document.getElementById('arResult').textContent = j.error ? '⚠️ ' + j.error : '✅ ' + j.result; arPoll();
+};
+document.getElementById('arStop').onclick = async () => { if (arJobId) await fetch(`/api/autoreg/${arJobId}/stop`, { method: 'POST' }); arPoll(); };
+fetch('/api/autoreg/jobs').then(r => r.json()).then(j => { if (j.length) { arJobId = j[0].id; arPoll(); } });
+</script>
+{% endblock %}

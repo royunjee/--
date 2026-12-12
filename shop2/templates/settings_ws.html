@@ -1,0 +1,50 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Settings</div>
+  <div class="ws-title">설정</div>
+  <p class="ws-sub">API 키 · 로켓그로스 기준 · 로켓 없는 상품 찾기 · 창 열기 방식 · 저장 위치를 한 화면에서</p>
+  <div class="ws-kpis">
+    <div class="ws-kpi {{ 'good' }}"><div class="l">연결된 API</div><div class="n">{{ services|selectattr('ready')|list|length }} / {{ services|length }}</div><div class="s">키 칸이 다 저장된 서비스</div></div>
+    <div class="ws-kpi"><div class="l">키 저장 방식</div><div class="n" style="font-size:16px;line-height:1.4">{{ store }}</div><div class="s">키는 파일·DB·기록에 그대로 안 남아요</div></div>
+  </div>
+
+  <div class="ws-card" id="keytest"><h3>🔐 API 키</h3>
+    <p class="d">저장하면 바로 다시 읽어서 맞는지 확인해요. 윈도우는 <b>자격 증명 관리자</b>와 <b>이 PC에서만 풀리는 암호화 파일</b> 두 군데에 저장해서, 한쪽이 안 돼도 키가 사라지지 않아요. 저장된 키는 화면에 다시 보여 주지 않아요.</p>
+    <form method="post" action="/settings/key-test" style="margin-bottom:12px"><button class="ws-btn sm">🧪 저장 시험 (시험용 값 저장 → 읽기 → 지우기)</button></form>
+    {% for s in services %}<div id="k-{{ s.id }}" style="border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin-bottom:10px;{{ 'background:#f0fdf4;border-color:#bbf7d0' if s.ready }}">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b style="font-size:16px">{{ s.name }}</b>
+        <span class="ws-tag {{ 'green' if s.ready else ('amber' if s.saved|select|list else '') }}">{{ '✅ 저장됨' if s.ready else ('일부 저장' if s.saved|select|list else '키 없음') }}</span></div>
+      <div class="d" style="margin:4px 0 8px">{{ s.purpose }}{% if s.how %} · 발급: {{ s.how }}{% endif %}</div>
+      <form method="post" action="/settings/key-save" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end">
+        <input type="hidden" name="sid" value="{{ s.id }}">
+        {% for k in s['keys'] %}<div><label style="font-size:13px">{{ s.labels[loop.index0] if s.labels|length > loop.index0 else k }} {% if s.saved[loop.index0] %}<span class="ws-tag green">저장됨</span>{% endif %}</label>
+          <input name="{{ k }}" type="password" autocomplete="off" placeholder="{{ '바꿀 때만 입력' if s.saved[loop.index0] else '붙여넣기' }}" style="width:100%"></div>{% endfor %}
+        <div style="display:flex;gap:6px"><button class="ws-btn sm pri">💾 저장</button></div></form>
+      {% if s.saved|select|list %}<form method="post" action="/settings/key-delete" style="margin-top:6px" onsubmit="return confirm('{{ s.name }} 키를 지울까요?')"><input type="hidden" name="sid" value="{{ s.id }}"><button class="ws-btn sm">지우기</button></form>{% endif %}
+    </div>{% endfor %}
+  </div>
+
+  <div class="ws-grid">
+    <div class="ws-card"><h3>🚀 로켓그로스 재주문 기준</h3>
+      <form method="post" action="/rocket/settings" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+        <div><label>차이나꾹 → 쿠팡 입고까지 (일)</label><input name="lead" value="{{ rg.lead }}" style="width:90px"></div>
+        <div><label>여유 (일)</label><input name="safety" value="{{ rg.safety }}" style="width:90px"></div><button class="ws-btn sm pri">저장</button></form></div>
+    <div class="ws-card"><h3>🌐 바깥 사이트 여는 방식</h3>
+      <form method="post" action="/open_mode" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><input type="hidden" name="back" value="/settings">
+        <div><label>차이나꾹</label><select name="cg">{% for v, n in [('half','◧ 반쪽 창'),('same','▭ 이 창'),('new','⧉ 다른 창')] %}<option value="{{ v }}" {{ 'selected' if om.cg == v }}>{{ n }}</option>{% endfor %}</select></div>
+        <div><label>바로가기 사이트</label><select name="tools">{% for v, n in [('new','⧉ 다른 창'),('half','◧ 반쪽 창'),('same','▭ 이 창')] %}<option value="{{ v }}" {{ 'selected' if om.tools == v }}>{{ n }}</option>{% endfor %}</select></div>
+        <button class="ws-btn sm pri">저장</button></form></div>
+  </div>
+
+  <div class="ws-card" id="scan"><h3>🔎 로켓 없는 상품 찾기</h3><p class="d">한 줄에 하나씩 (최대 20개). 결과는 🚀 로켓그로스 탭에서 봐요.</p>
+    <form method="post" action="/rgscan/settings" style="display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:end"><input type="hidden" name="back" value="/settings#scan">
+      <textarea name="kws" rows="5" style="width:100%">{{ scan.kws|join('\n') }}</textarea>
+      <div><label>자동으로 다시 찾기</label><select name="auto_min" style="width:100%">{% for v, n in [(0,'끄기'),(60,'1시간마다'),(180,'3시간마다'),(360,'6시간마다'),(720,'12시간마다')] %}<option value="{{ v }}" {{ 'selected' if scan.auto_min == v }}>{{ n }}</option>{% endfor %}</select>
+        <button class="ws-btn sm pri" style="margin-top:8px">저장</button></div></form></div>
+
+  <div class="ws-card"><h3>📁 저장 위치 · 백업</h3>
+    <p class="d">상품·설정: <code>{{ db_path }}</code><br>프로그램 폴더: <code>{{ base }}</code><br>새 버전을 설치할 때 이 DB 파일을 지우지 마세요. API 키는 DB에 없어서 백업 파일에도 안 들어가요.</p>
+    <a class="ws-btn" href="/settings/backup.db">⬇ 상품·설정 백업 받기</a> <a class="ws-btn" href="/settings/keys">예전 API 설정 화면</a> <a class="ws-btn" href="/mobile">📱 휴대폰으로 보기</a></div>
+</main></div>
+{% endblock %}

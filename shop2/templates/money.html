@@ -1,0 +1,157 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.mn-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.mn-f label{font-size:13px;color:#475569;font-weight:600;display:flex;flex-direction:column;gap:4px}
+.mn-f input,.mn-f select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:15px;width:100%;box-sizing:border-box}
+.mn-r{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.mn-r>div{background:#f8fafc;border-radius:12px;padding:10px 12px}.mn-r .l{font-size:12px;color:#64748b}.mn-r .n{font-size:20px;font-weight:800}
+.mn-r>.big{background:#ecfdf5}.mn-r .big .n{color:#15803d}.mn-r>.bad{background:#fef2f2}.mn-r .bad .n{color:#b91c1c}
+.mn-wd td{padding:7px 4px}.mn-wd td:last-child{text-align:right;font-weight:700}
+</style>
+{% set s = d.s %}{% set won = '{:,}' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Money · Margin · Settlement</div>
+  <div class="ws-title">자금 관리</div>
+  <p class="ws-sub">매입비 → 실제 순이익 → 정산·빠른정산 → 생활비로 꺼내도 되는 돈. <b>계산과 기록만</b> 해요. 정산금을 자동으로 빼지 않아요. 인출은 판매자센터에서 사장님이 직접 승인하세요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:14px">{{ msg }}</div>{% endif %}
+
+  <div class="ws-kpis">
+    <div class="ws-kpi {{ 'good' if r['개당 순이익'] >= s.target_profit else 'warn' }}"><div class="l">개당 실제 순이익</div><div class="n">{{ won.format(r['개당 순이익']) }}원</div><div class="s">목표 {{ won.format(s.target_profit) }}원 · 마진율 {{ r['마진율(%)'] }}%</div></div>
+    <div class="ws-kpi {{ 'warn' if fc.over_max }}"><div class="l">이번 매입 총 투입금</div><div class="n">{{ won.format(r['총 투입금(도착까지)']) }}원</div><div class="s">{{ r['in'].qty }}개 · 최대 자금 {{ won.format(s.max_fund) }}원</div></div>
+    <div class="ws-kpi"><div class="l">들어올 정산금</div><div class="n">{{ won.format(w['들어올 예정']) }}원</div><div class="s">정산 예정 + 빠른정산 신청</div></div>
+    <div class="ws-kpi good"><div class="l">생활비로 꺼내도 되는 돈</div><div class="n">{{ won.format(w['꺼내도 되는 돈']) }}원</div><div class="s">순이익과 다른 숫자예요 ↓</div></div>
+  </div>
+
+  {% if due or fast or ro.qty %}<div class="ws-card" style="border-left:5px solid #f59e0b"><h3>🔔 알림</h3>
+    {% if due %}<div>💰 입금 예정일이 지난 정산 <b>{{ due|length }}건</b>. 통장을 확인하고 장부 상태를 <b>✅ 입금 확인</b>으로 바꿔 주세요.</div>{% endif %}
+    {% if fast %}<div>⚡ 빠른정산을 신청할 수 있는 정산 예정 <b>{{ fast|length }}건</b> ({{ fast|map(attribute='market')|unique|join(', ') }}). 판매자센터에서 직접 신청한 다음 상태를 <b>📝 빠른정산 신청함</b>으로 바꿔 주세요.</div>{% endif %}
+    {% if ro.qty %}<div>🔁 로켓그로스 재주문 필요 <b>{{ ro.rows|length }}개 옵션 · {{ ro.qty }}개</b>. 예상 매입비는 약 {{ won.format(ro.est) }}원이에요 (최근 계산의 개당 원가 기준). <a href="/rocket">로켓그로스 →</a></div>{% endif %}
+  </div>{% endif %}
+
+  <div class="ws-card" id="calc"><h3>🧮 매입 · 순이익 계산</h3><p class="d">500개 × 4,000원처럼 넣으면 총 매입비, 개당 순이익, 완판 시 이익이 나와요. 광고비는 기본 0원이에요.</p>
+    <form method="post" action="/money/calc">
+      <div style="font-weight:800;margin:4px 0 6px">① 사 오는 돈 (차이나꾹)</div>
+      <div class="mn-f">
+        <label>개당 매입가(원)<input name="unit_cost" inputmode="numeric" value="{{ r['in'].unit_cost }}"></label>
+        <label>수량(개)<input name="qty" inputmode="numeric" value="{{ r['in'].qty }}"></label>
+        <label>대행 수수료(%)<input name="agent_pct" inputmode="decimal" value="{{ r['in'].agent_pct }}"></label>
+        <label>국제배송비 / 개(원)<input name="intl" inputmode="numeric" value="{{ r['in'].intl }}"></label>
+        <label>관세·부가세 / 개(원)<input name="duty" inputmode="numeric" value="{{ r['in'].duty }}"></label>
+      </div>
+      <div style="font-weight:800;margin:14px 0 6px">② 파는 쪽 (쿠팡·마켓)</div>
+      <div class="mn-f">
+        <label>판매가(원)<input name="price" inputmode="numeric" value="{{ r['in'].price }}"></label>
+        <label>마켓 수수료(%)<input name="fee_pct" inputmode="decimal" value="{{ r['in'].fee_pct }}"></label>
+        <label>로켓그로스 물류비 / 개(원)<input name="rg_fee" inputmode="numeric" value="{{ r['in'].rg_fee }}"></label>
+        <label>광고비 / 개(원)<input name="ad" inputmode="numeric" value="{{ r['in'].ad }}"></label>
+        <label>빠른정산 비용(%)<input name="fast_pct" inputmode="decimal" value="{{ r['in'].fast_pct }}"></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+        <button class="ws-btn pri" name="act" value="calc">계산하기</button>
+        <input name="name" placeholder="저장 이름 (예: 요가복 1차)" style="padding:10px;border:1px solid #cbd5e1;border-radius:10px;width:220px;flex:0 0 auto">
+        <button class="ws-btn ok" name="act" value="save">💾 결과 저장</button>
+        <a class="ws-link" href="/calc" style="margin:0">🧮 상품별 마진 계산 (쿠팡 카테고리 수수료) →</a>
+      </div>
+    </form>
+    <div class="mn-r">
+      <div><div class="l">총 매입비 (물건값)</div><div class="n">{{ won.format(r['총 매입비(물건값)']) }}원</div></div>
+      <div><div class="l">총 투입금 (도착까지)</div><div class="n">{{ won.format(r['총 투입금(도착까지)']) }}원</div></div>
+      <div><div class="l">개당 원가 (도착까지)</div><div class="n">{{ won.format(r['개당 원가(도착까지)']) }}원</div></div>
+      <div><div class="l">개당 마켓 수수료</div><div class="n">{{ won.format(r['개당 수수료']) }}원</div></div>
+      <div class="{{ 'big' if r['개당 순이익'] > 0 else 'bad' }}"><div class="l">개당 순이익</div><div class="n">{{ won.format(r['개당 순이익']) }}원</div></div>
+      <div class="{{ 'big' if r['완판 시 순이익'] > 0 else 'bad' }}"><div class="l">완판 시 순이익</div><div class="n">{{ won.format(r['완판 시 순이익']) }}원</div></div>
+      <div><div class="l">완판 시 회수액 (원금+이익)</div><div class="n">{{ won.format(r['완판 시 회수액']) }}원</div></div>
+      <div><div class="l">투자 대비 이익</div><div class="n">{{ r['투자 대비 이익(%)'] }}%</div></div>
+      <div><div class="l">손익분기 판매가</div><div class="n">{{ won.format(r['손익분기 판매가']) }}원</div></div>
+      <div><div class="l">원금 회수까지 판매량</div><div class="n">{{ (r['원금 회수 판매량'] ~ '개') if r['원금 회수 판매량'] else '회수 불가' }}</div></div>
+    </div>
+    <div class="{{ 'ws-warn' if fc.over_max or not goal.per_ok else 'ws-note' }}" style="margin-top:12px">
+      {% if fc.over_max %}⚠️ 총 투입금이 <b>최대 동원 자금 {{ won.format(s.max_fund) }}원</b>을 넘어요. 최대 자금으로는 <b>{{ fc.qty_max }}개</b>까지 살 수 있어요.{% elif fc.over_start %}초기 자금 {{ won.format(s.start_fund) }}원으로는 {{ fc.qty_start }}개까지 살 수 있어요. 이 수량은 최대 자금 안에서 가능해요.{% else %}✅ 초기 자금 안에서 살 수 있어요 (최대 {{ fc.qty_start }}개).{% endif %}
+      {% if not goal.per_ok %}<br>⚠️ 개당 순이익이 목표 {{ won.format(s.target_profit) }}원보다 적어요. 손익분기 판매가와 비교해서 판매가나 매입가를 다시 보세요.{% endif %}
+      {% if goal.need_qty_min %}<br>📈 월 목표 순이익 {{ won.format(goal.min) }}원을 채우려면 이 상품만으로 한 달에 <b>{{ goal.need_qty_min }}개</b>를 팔아야 해요.{% endif %}
+    </div>
+  </div>
+
+  <div class="ws-grid">
+  <div class="ws-card" id="wd" style="margin:0"><h3>💵 생활비로 꺼내도 되는 돈</h3><p class="d"><b>순이익 ≠ 꺼내도 되는 돈</b>이에요. 입금이 확인된 정산금에서 다음 매입비, 세금, 반품 대비 금액을 먼저 떼어 두고 남는 돈만 꺼내요.</p>
+    <table class="mn-wd" style="width:100%;font-size:15px">
+      <tr><td>✅ 입금 확인된 정산금 (수수료 뺀 뒤)</td><td>{{ won.format(w['입금 확인']) }}원</td></tr>
+      <tr><td>− 다음 매입비 확보 {% if d.next_buy is none %}<span class="ws-tag">재주문 추천으로 자동 계산</span>{% endif %}</td><td>{{ won.format(w['다음 매입비 확보']) }}원</td></tr>
+      <tr><td>− 세금 적립 ({{ s.tax_pct }}%)</td><td>{{ won.format(w['세금 적립']) }}원</td></tr>
+      <tr><td>− 반품 대비 ({{ s.return_pct }}%)</td><td>{{ won.format(w['반품 대비']) }}원</td></tr>
+      <tr><td>− 광고 예산</td><td>{{ won.format(w['광고 예산']) }}원</td></tr>
+      <tr><td>− 이미 꺼낸 돈</td><td>{{ won.format(w['이미 꺼낸 돈']) }}원</td></tr>
+      <tr style="border-top:2px solid #0f172a"><td><b>= 꺼내도 되는 돈</b></td><td style="color:#15803d;font-size:20px">{{ won.format(w['꺼내도 되는 돈']) }}원</td></tr>
+      {% if w['부족'] < 0 %}<tr><td style="color:#b91c1c">⚠️ 떼어 둘 돈이 부족해요</td><td style="color:#b91c1c">{{ won.format(w['부족']) }}원</td></tr>{% endif %}
+    </table>
+    <form method="post" action="/money/settings" class="mn-f" style="margin-top:12px"><input type="hidden" name="anchor" value="#wd">
+      <label>다음 매입비 확보 (비우면 자동)<input name="next_buy" inputmode="numeric" value="{{ '' if d.next_buy is none else d.next_buy }}" placeholder="{{ ro.est }}"></label>
+      <label>이 금액 넘으면 알림<input name="alert" inputmode="numeric" value="{{ d.alert }}"></label>
+      <label>&nbsp;<button class="ws-btn sm pri">저장</button></label>
+    </form>
+    <div class="ws-warn" style="margin-top:10px">인출 신청은 이 프로그램이 하지 않아요. 판매자센터에서 금액을 확인하고 <b>사장님이 직접 신청</b>하세요. 신청한 뒤 아래 장부의 [생활비로 꺼낸 돈]에 적으면 남은 금액이 다시 계산돼요.</div>
+  </div>
+
+  <div class="ws-card" id="set" style="margin:0"><h3>⚙️ 사업 기본값</h3><p class="d">계산과 알림의 기준이에요.</p>
+    <form method="post" action="/money/settings" class="mn-f"><input type="hidden" name="anchor" value="#set">
+      <label>초기 자금(원)<input name="start_fund" inputmode="numeric" value="{{ s.start_fund }}"></label>
+      <label>최대 동원 자금(원)<input name="max_fund" inputmode="numeric" value="{{ s.max_fund }}"></label>
+      <label>개당 목표 순이익(원)<input name="target_profit" inputmode="numeric" value="{{ s.target_profit }}"></label>
+      <label>월 판매 목표 최소(개)<input name="month_min" inputmode="numeric" value="{{ s.month_min }}"></label>
+      <label>월 판매 목표 최대(개)<input name="month_max" inputmode="numeric" value="{{ s.month_max }}"></label>
+      <label>세금 적립(%)<input name="tax_pct" inputmode="numeric" value="{{ s.tax_pct }}"></label>
+      <label>반품 대비(%)<input name="return_pct" inputmode="numeric" value="{{ s.return_pct }}"></label>
+      <label>월 광고 예산(원)<input name="ad_budget" inputmode="numeric" value="{{ s.ad_budget }}"></label>
+      <label>&nbsp;<button class="ws-btn sm pri">저장</button></label>
+    </form>
+    <div class="ws-note" style="margin-top:12px">📈 월 목표 순이익: <b>{{ won.format(goal.min) }} ~ {{ won.format(goal.max) }}원</b> ({{ s.month_min }}~{{ s.month_max }}개 × {{ won.format(s.target_profit) }}원)<br>
+    세금 적립 비율은 대략적인 값이에요. 사업자 유형(간이·일반)에 맞는 비율은 세무사에게 확인하세요.</div>
+  </div>
+  </div>
+
+  <div class="ws-card" id="ledger" style="margin-top:16px"><h3>📒 정산 장부</h3><p class="d">판매자센터에서 본 정산 예정금, 빠른정산 신청, 입금, 생활비 인출을 여기에 적어요. 정산금을 자동으로 불러오지는 않아요.
+    <a class="ws-link" href="/money/export.csv?what=ledger" style="margin-left:6px">⬇ 장부 CSV</a></p>
+    <div style="overflow-x:auto"><table class="ws-table">
+      <tr><th>날짜(입금 예정일)</th><th>마켓</th><th>종류</th><th>상태</th><th>정산금</th><th>수수료</th><th>생활비로 꺼낸 돈</th><th>메모</th><th></th></tr>
+      {% for x in [{'lid': '', 'market': '쿠팡', 'kind': kinds[0], 'state': states[0], 'amount': '', 'fee': '', 'withdrawn': '', 'date': today, 'memo': ''}] + ledger %}
+      <tr {% if not x.lid %}style="background:#f0f9ff"{% endif %}>
+        <td><input form="lf{{ loop.index }}" type="date" name="date" value="{{ x.date }}" {% if x.lid and x in due %}style="border-color:#f59e0b"{% endif %}></td>
+        <td><select form="lf{{ loop.index }}" name="market" style="min-width:100px">{% for m in markets %}<option {{ 'selected' if m == x.market }}>{{ m }}</option>{% endfor %}</select></td>
+        <td><select form="lf{{ loop.index }}" name="kind">{% for k in kinds %}<option {{ 'selected' if k == x.kind }}>{{ k }}</option>{% endfor %}</select></td>
+        <td><select form="lf{{ loop.index }}" name="state" style="min-width:150px">{% for st in states %}<option {{ 'selected' if st == x.state }}>{{ st }}</option>{% endfor %}</select></td>
+        <td><input form="lf{{ loop.index }}" name="amount" inputmode="numeric" value="{{ x.amount }}" size="9" placeholder="0"></td>
+        <td><input form="lf{{ loop.index }}" name="fee" inputmode="numeric" value="{{ x.fee }}" size="6" placeholder="0"></td>
+        <td><input form="lf{{ loop.index }}" name="withdrawn" inputmode="numeric" value="{{ x.withdrawn }}" size="8" placeholder="0"></td>
+        <td><input form="lf{{ loop.index }}" name="memo" value="{{ x.memo }}" size="14"></td>
+        <td style="white-space:nowrap"><form id="lf{{ loop.index }}" method="post" action="/money/ledger" style="display:inline"><input type="hidden" name="lid" value="{{ x.lid }}"></form><button form="lf{{ loop.index }}" class="ws-btn sm {{ 'ok' if not x.lid else 'pri' }}" name="act" value="save">{{ '➕ 추가' if not x.lid else '저장' }}</button>{% if x.lid %} <button form="lf{{ loop.index }}" class="ws-btn sm" name="act" value="delete">🗑</button>{% endif %}</td>
+      </tr>{% endfor %}
+    </table></div>
+    {% if not ledger %}<div class="ws-note" style="margin-top:10px">아직 기록이 없어요. 예: 쿠팡 셀러월렛에서 본 금액 → 마켓 쿠팡, 종류 셀러월렛(계좌 인출), 상태 정산 예정, 금액 입력 → ➕ 추가.</div>{% endif %}
+  </div>
+
+  <div class="ws-card" id="settle"><h3>⚡ 마켓별 정산 · 빠른정산 안내</h3><p class="d">확인한 자료 기준이에요 (2026년 11월). 조건과 수수료는 바뀔 수 있으니 <b>판매자센터에서 꼭 다시 확인</b>하세요.</p>
+    <div style="overflow-x:auto"><table class="ws-table">
+      <tr><th>마켓</th><th style="min-width:200px">일반 정산</th><th style="min-width:220px">빠른정산</th><th style="min-width:180px">비용</th><th style="min-width:180px">신청하는 곳</th></tr>
+      {% for m in settle %}<tr><td><b>{{ m.market }}</b><div style="margin-top:6px"><a class="ws-link" style="padding:5px 9px;font-size:12px" href="{{ m.url }}" target="_blank" rel="noopener" data-noframe="1">정산 화면 열기 ↗</a></div></td>
+        <td style="font-size:13px">{{ m.normal }}</td><td style="font-size:13px">{{ m.fast }}</td><td style="font-size:13px">{{ m.cost }}</td><td style="font-size:13px">{{ m.where }}</td></tr>{% endfor %}
+    </table></div>
+    <form method="post" action="/money/settings" style="margin-top:12px"><input type="hidden" name="anchor" value="#settle"><input type="hidden" name="fast_form" value="1">
+      <b>빠른정산을 쓸 수 있는 마켓</b> <span style="color:#64748b;font-size:13px">(체크한 마켓에 [정산 예정·일반정산] 건이 있으면 📋 오늘 할 일에 알려 드려요)</span><br>
+      {% for m in markets %}<label style="display:inline-flex;align-items:center;gap:4px;margin-right:14px;white-space:nowrap"><input type="checkbox" name="fast_{{ m }}" value="1" style="width:auto" {{ 'checked' if m in d.fast_ok }}> {{ m }}</label>{% endfor %}
+      <button class="ws-btn sm pri">저장</button>
+    </form>
+    <div class="ws-note" style="margin-top:10px">💡 빠른정산은 대부분 정산금을 미리 받는 방식이에요. 쿠팡 셀러월렛을 계좌로 인출하면 수수료가 붙어요. 그 비율을 위 계산기의 [빠른정산 비용 %]에 넣으면 개당 순이익에 반영돼요.</div>
+  </div>
+
+  <div class="ws-card" id="saved"><h3>💾 저장한 계산</h3><p class="d">상품별로 계산한 결과예요. <a class="ws-link" href="/money/export.csv?what=calcs" style="margin-left:6px">⬇ 계산 CSV</a></p>
+    {% if d.saved %}<div style="overflow-x:auto"><table class="ws-table">
+      <tr><th>이름</th><th>매입</th><th>판매가</th><th>개당 순이익</th><th>총 투입금</th><th>완판 시 순이익</th><th>저장</th><th></th></tr>
+      {% for x in d.saved %}<tr><td><b>{{ x.name }}</b></td><td>{{ won.format(x['in'].unit_cost) }}원 × {{ x['in'].qty }}</td><td>{{ won.format(x['in'].price) }}원</td>
+        <td style="color:{{ '#15803d' if x.out['개당 순이익'] > 0 else '#b91c1c' }};font-weight:700">{{ won.format(x.out['개당 순이익']) }}원</td><td>{{ won.format(x.out['총 투입금(도착까지)']) }}원</td>
+        <td>{{ won.format(x.out['완판 시 순이익']) }}원</td><td style="font-size:12px;color:#64748b">{{ x.at[:16] }}</td>
+        <td style="white-space:nowrap"><form method="post" action="/money/calc-delete" style="display:inline"><input type="hidden" name="i" value="{{ loop.index0 }}"><button class="ws-btn sm" name="act" value="load">불러오기</button> <button class="ws-btn sm" name="act" value="delete">🗑</button></form></td></tr>{% endfor %}
+    </table></div>{% else %}<div class="ws-note">아직 저장한 계산이 없어요. 위에서 계산한 다음 [💾 결과 저장]을 누르세요.</div>{% endif %}
+  </div>
+</main></div>
+{% endblock %}

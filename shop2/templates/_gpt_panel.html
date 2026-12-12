@@ -1,0 +1,53 @@
+<!-- v117 💬 GPT 창: 모든 화면 오른쪽에 띄우는 AI 작업 채팅 (기존 화면·버튼은 그대로) -->
+<style>
+#sdGptBtn{position:fixed;right:18px;bottom:84px;z-index:9998;background:#10a37f;color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.25);font-family:inherit}
+#sdGptBtn:hover{background:#0e8f6f}
+#sdGptPanel{position:fixed;top:0;right:0;bottom:0;width:min(460px,96vw);z-index:9999;background:#fff;box-shadow:-8px 0 28px rgba(15,23,42,.25);display:none;flex-direction:column;font-family:-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif}
+#sdGptPanel.on{display:flex}
+#sdGptPanel .hd{display:flex;align-items:center;gap:6px;padding:9px 10px;background:#0f172a;color:#fff;flex:none}
+#sdGptPanel .hd b{flex:1;font-size:14px}
+#sdGptPanel .hd button,#sdGptPanel .hd a{background:#334155;color:#fff;border:0;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}
+#sdGptPanel iframe{flex:1;border:0;width:100%}
+#sdGptPanel .grip{position:absolute;left:-6px;top:0;bottom:0;width:8px;cursor:ew-resize}
+body.sd-gpt-open{margin-right:min(460px,96vw)}
+@media(max-width:900px){body.sd-gpt-open{margin-right:0}}
+</style>
+<button id="sdGptBtn" type="button" title="GPT에게 일 시키기 (지금 화면을 보면서)">💬 GPT</button>
+<div id="sdGptPanel" aria-label="GPT 작업 창"><div class="grip" title="끌어서 폭 조절"></div>
+  <div class="hd"><b>💬 GPT 작업 창</b>
+    <button type="button" id="sdGptNew" title="새 대화">+ 새 작업</button>
+    <a href="/agent" title="크게 보기">크게 ↗</a>
+    <button type="button" id="sdGptWeb" title="ChatGPT 웹을 옆 창으로 (무료 웹 · API 아님)">ChatGPT 웹</button>
+    <button type="button" id="sdGptClose" title="닫기">✕</button></div>
+  <iframe id="sdGptFrame" title="GPT 작업" loading="lazy"></iframe>
+</div>
+<script>
+(function () {
+  if (window.self !== window.top || /^\/agent/.test(location.pathname)) { var b = document.getElementById('sdGptBtn'); if (b) b.remove(); var p = document.getElementById('sdGptPanel'); if (p) p.remove(); return; }
+  var panel = document.getElementById('sdGptPanel'), frame = document.getElementById('sdGptFrame');
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function src(fresh) { return '/agent?embedded=1&from=' + encodeURIComponent(location.pathname + location.search) + (fresh ? '&new=1' : ''); }
+  function open(fresh) {
+    if (!frame.src || fresh) frame.src = src(fresh);
+    panel.classList.add('on'); document.body.classList.add('sd-gpt-open'); store('sdGptOpen', '1');
+    var w = +store('sdGptW'); if (w > 300) { panel.style.width = w + 'px'; document.body.style.marginRight = window.innerWidth > 900 ? w + 'px' : ''; }
+  }
+  function close() { panel.classList.remove('on'); document.body.classList.remove('sd-gpt-open'); document.body.style.marginRight = ''; store('sdGptOpen', '0'); }
+  document.getElementById('sdGptBtn').onclick = function () { panel.classList.contains('on') ? close() : open(); };
+  document.getElementById('sdGptClose').onclick = close;
+  document.getElementById('sdGptNew').onclick = function () { open(true); };
+  document.getElementById('sdGptWeb').onclick = function () {
+    var u = 'https://chatgpt.com/';
+    if (typeof sdHalf === 'function') return sdHalf(u);   // 쇼핑몰 화면 반 · ChatGPT 반
+    var w = Math.floor(screen.availWidth / 2); window.open(u, 'sdChatGPT', 'left=' + w + ',top=0,width=' + w + ',height=' + screen.availHeight);
+  };
+  var grip = panel.querySelector('.grip');   // 폭 조절
+  grip.onmousedown = function (e) {
+    e.preventDefault(); frame.style.pointerEvents = 'none';
+    function mv(ev) { var w = Math.max(320, Math.min(window.innerWidth - 200, window.innerWidth - ev.clientX)); panel.style.width = w + 'px'; if (window.innerWidth > 900) document.body.style.marginRight = w + 'px'; store('sdGptW', String(w)); }
+    function up() { frame.style.pointerEvents = ''; document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); }
+    document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+  };
+  if (store('sdGptOpen') === '1') open();   // 열어 둔 채로 다른 화면으로 가도 계속 떠 있게
+})();
+</script>

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="background:linear-gradient(120deg,#ecfdf5,#fff);border:1px solid #a7f3d0"><h2>🏆 배송비 포함 최저가 비교</h2>
+<p>같은 상품을 같은 수량으로 구매할 때 <b>상품 단가 × 수량 + 배송비 + 추가비용 − 할인</b>으로 비교해요. 실시간 최저가 수집이 아니라 <b>직접 확인한 견적 기록</b>이에요.</p>
+<a class="btn gray" href="/wholesale">🏬 국내 도매처 목록</a> <a class="btn gray" href="/studio">🧩 상품 작업실</a></div>
+<div class="card"><h2>➕ 도매처 견적 추가</h2><form method="post" action="/wholesale/compare/add">
+<div class="grid2"><div><label>상품명 (동일 상품명으로 묶어 비교)</label><input name="product" placeholder="예: 여성 부츠컷 레깅스 블랙 L" value="{{query}}" required></div>
+<div><label>공급처</label><input name="supplier" list="wholesale-names" placeholder="공급처 선택 또는 입력" required><datalist id="wholesale-names">{% for x in sources %}<option value="{{x.name}}">{% endfor %}<option value="차이나꾹"><option value="알리익스프레스"></datalist></div>
+<div><label>상품 단가 (원)</label><input name="price" inputmode="numeric" type="number" min="0" required placeholder="실제 공급가"></div>
+<div><label>수량 (개)</label><input name="qty" type="number" min="1" value="1" required></div>
+<div><label>배송비 총액 (원)</label><input name="delivery" type="number" min="0" value="0" required></div>
+<div><label>추가 비용 (입고·대행·포장·국제운송 등, 원)</label><input name="handling" type="number" min="0" value="0" required></div>
+<div><label>할인 총액 (원)</label><input name="discount" type="number" min="0" value="0"></div>
+<div><label>해당 상품 링크 (선택)</label><input name="url" type="url" placeholder="https://..."></div></div>
+<button class="btn" style="margin-top:12px" type="submit">💾 견적 저장하고 비교</button></form>
+<p class="muted">세금·통관·로켓그로스 입고 비용 등 실제 발생하는 비용은 ‘추가 비용’에 포함하세요. 업체별 배송 조건과 최소 주문량을 확인해 주세요.</p></div>
+<div class="card"><h2>🔎 저장한 견적 비교</h2>
+<form method="get" action="/wholesale/compare" style="display:flex;gap:8px;align-items:center"><input name="product" value="{{query}}" placeholder="비교할 상품명 입력 (비우면 전체)"><button class="btn" type="submit">검색</button><a class="btn gray" href="/wholesale/compare">전체</a></form>
+<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>판정</th><th>상품</th><th>공급처</th><th>수량</th><th>단가</th><th>배송비</th><th>추가·할인</th><th>총비용</th><th>개당 실비</th><th>사이트/삭제</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{% if r.winner %}<span class="good">🏆 최저가</span>{% elif not r.comparable %}<span class="muted">비교 견적 필요</span>{% else %}비교{% endif %}</td>
+<td>{{r.product}}</td><td>{{r.supplier}}</td><td>{{r.qty}}</td><td>{{'{:,}'.format(r.price)}}원</td><td>{{'{:,}'.format(r.delivery)}}원</td><td>+{{'{:,}'.format(r.handling)}} / −{{'{:,}'.format(r.discount)}}</td><td><b>{{'{:,}'.format(r.total)}}원</b></td><td>{{'{:,}'.format(r.per_unit)}}원</td><td>
+{% if r.url %}<a href="{{r.url}}" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 견적 원본</a>{% endif %}
+<form method="post" action="/wholesale/compare/delete" onsubmit="return confirm('견적을 삭제할까요?')"><input type="hidden" name="id" value="{{r.id}}"><button class="btn gray" type="submit" style="padding:4px 8px">삭제</button></form></td></tr>
+{% else %}<tr><td colspan="10">아직 저장한 견적이 없어요. 위에서 같은 상품 견적을 두 건 이상 입력해 보세요.</td></tr>{% endfor %}
+</tbody></table></div></div>{% endblock %}

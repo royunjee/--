@@ -1,0 +1,133 @@
+<!doctype html><html lang="ko" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
+<title>쇼핑몰 자동화 (무료판) {{ app_ver }}</title>
+<style>
+body{margin:0;font-family:-apple-system,'Apple SD Gothic Neo',sans-serif;background:#f4f6f8;color:#1e293b;font-size:15px}
+header{background:#0f172a;color:#fff;padding:10px 14px;display:flex;gap:11px;align-items:center;flex-wrap:wrap}header a{white-space:nowrap;font-size:14px}
+header a{color:#cbd5e1;text-decoration:none;font-weight:600}header a:hover{color:#fff}
+header b{font-size:16px;margin-right:6px;white-space:nowrap}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.card{background:#fff;border-radius:12px;padding:18px 20px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+h2{margin:0 0 12px;font-size:19px}
+table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:top;font-size:14px}
+th{background:#f8fafc;font-weight:700}
+.btn{display:inline-block;background:#f97316;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:700;font-size:15px;cursor:pointer;text-decoration:none}
+.btn.gray{background:#e2e8f0;color:#1e293b}.btn.red{background:#dc2626}.btn.dark{background:#0f172a}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;width:100%;box-sizing:border-box}
+label{font-weight:600;font-size:13px;color:#475569;display:block;margin:8px 0 3px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
+.kpi{display:flex;gap:12px}.kpi div{flex:1;background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi b{display:block;font-size:24px}.muted{color:#64748b;font-size:13px}
+.msg{background:#ecfdf5;border:1px solid #86efac;padding:10px 14px;border-radius:8px;margin:10px 0}
+.warn{background:#fff7ed;border:1px solid #fdba74;padding:10px 14px;border-radius:8px;margin:10px 0}
+.good{color:#16a34a;font-weight:700}.bad{color:#dc2626;font-weight:700}
+.bar{height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden}.bar div{height:100%;background:#16a34a}
+.cgw{display:inline-flex;gap:2px;margin-left:-6px}.cgw a{font-size:11px!important;padding:1px 4px!important;opacity:.75}.cgw a:hover{opacity:1}@media (max-width:760px){header>*{flex-shrink:0;white-space:nowrap}header{flex-wrap:nowrap;overflow-x:auto;gap:9px;padding:8px 10px;-webkit-overflow-scrolling:touch}header::-webkit-scrollbar{display:none}
+main{padding:8px}.card{padding:12px;margin:8px 0;overflow-x:auto}.grid,.grid2{grid-template-columns:1fr}.kpi{flex-wrap:wrap}.kpi div{min-width:40%}
+table{font-size:13px}th,td{padding:5px}.btn{padding:9px 12px;font-size:14px}h2{font-size:17px}}
+
+.main-nav{position:sticky;top:0;z-index:40;gap:9px;max-height:90px;overflow-x:auto;box-shadow:0 2px 7px #0f172a1a}
+.nav-more{position:relative;margin-left:auto;color:#fff;cursor:pointer;font-weight:600}
+.nav-more summary{list-style:none;padding:7px 10px;background:#334155;border-radius:9px}
+.nav-more summary::-webkit-details-marker{display:none}
+.nav-panel{position:fixed;top:54px;right:12px;background:#fff;color:#0f172a;width:min(520px,88vw);max-height:70vh;overflow-y:auto;padding:13px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border-radius:12px;box-shadow:0 8px 24px #0f172a38}
+.nav-panel a{color:#0f172a;padding:9px;background:#f1f5f9;border-radius:8px;white-space:normal}
+.nav-panel a:hover{background:#ffedd5;color:#9a3412}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.hub-tile{border:1px solid #e2e8f0;border-radius:12px;padding:17px;background:#fff;display:block;text-decoration:none;color:#0f172a;min-height:74px}
+.hub-tile:hover{border-color:#f97316;background:#fff7ed}
+.hub-tile strong{display:block;margin:7px 0 3px}
+.hub-note{background:#f8fafc;padding:11px 14px;border-radius:9px;color:#475569;font-size:13px}
+.hub-tabs{display:flex;gap:8px;flex-wrap:wrap}.hub-tabs a{background:#e2e8f0;padding:10px 14px;border-radius:9px;text-decoration:none;color:#0f172a;font-weight:700}.hub-tabs a.active{background:#f97316;color:white}
+@media(max-width:760px){.main-nav{gap:8px}.main-nav a{font-size:12px}.nav-panel{right:-4px}}
+body.shop-embedded header.main-nav{display:none!important}body.shop-embedded main{max-width:none;padding:8px}body.shop-embedded .card{margin-top:7px}
+.ws-legacy .ws-main>main{max-width:1240px;padding:0;margin:0 auto}body.shop-embedded .ws-legacy{display:block;margin:0;width:auto}body.shop-embedded .ws-legacy .ws-side{display:none}body.shop-embedded .ws-legacy .ws-main{padding:0}
+</style><script>if(new URLSearchParams(location.search).has('embedded') && window.self!==window.top){document.documentElement.classList.add('shop-embedded');document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('shop-embedded'));}</script></head><body data-cg="{{ (om or {}).get('cg', 'same') }}" data-tools="{{ (om or {}).get('tools', 'new') }}">
+<header class="main-nav"><button id="sd-back" onclick="sdBack()" title="이전 화면으로">←</button>
+<a href="/hub" style="color:#fff"><b>🛒 쇼핑몰 관리</b></a> <span style="font-size:11px;opacity:.6;font-weight:600">{{ app_ver }}</span>
+<span style="flex:1"></span>
+<a href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer" data-noframe="1" title="로그인된 기본 브라우저에서 신청내역 바로 열기">📦 차이나꾹 신청내역 ↗</a>
+<a href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer" data-noframe="1" title="쿠팡 WING 빠른 열기">🛒 쿠팡 WING ↗</a>
+<a href="/agent" title="채팅으로 시키면 AI가 직접 작업">🤖 AI 작업</a>
+<a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" data-noframe="1" title="ChatGPT 새 창에서 열기">✳️ ChatGPT ↗</a>
+<details class="nav-more" style="margin-left:4px"><summary>＋ 전체 기능</summary><div class="nav-panel">
+<a href="/hub">🏠 홈</a><a href="/agent">🤖 AI 작업</a><a href="/autoreg">🚀 자동 상품등록</a><a href="/design">🎨 디자인 제작실</a><a href="/video">🎬 영상 제작실</a><a href="/today">📋 오늘 할 일</a><a href="/">상품 목록</a><a href="/studio">상품 작업실</a><a href="/hub/china">차이나꾹 상황실</a><a href="/hub/speed">아이엠스피드</a><a href="/wholesale">국내 도매</a><a href="/wholesale/compare">배송비 포함 최저가</a><a href="/shipments">대량발주·배송</a><a href="/rocket">로켓그로스 입고</a><a href="/mboard">마켓 상황판</a><a href="/money">자금 관리</a><a href="/hub/coupang">쿠팡 상황실</a><a href="/plan">판로 확장</a><a href="/settings">설정 · API</a><a href="/product/new">상품 추가</a><a href="/calc">마진 계산</a>
+<a href="/buy">구매 목록</a><a href="/chinaggook">차이나꾹 기존 기능</a><a href="/content">콘텐츠 관리</a>
+<a href="/keywords">키워드 분석</a><a href="/best">베스트 분석</a><a href="/coupang/ops">쿠팡 운영</a>
+<a href="/coupang/winner">위너 가격</a><a href="/coupang/fulfill">주문 처리</a>
+<a href="/settings/keys">API·연동 키 관리</a><a href="/coupang">쿠팡 연동 설정</a><a href="/markets">다른 쇼핑몰</a><a href="/domestic">국내 도매</a>
+<a href="/logs">작업 기록</a><a href="/mobile">휴대폰</a><a href="/help">사용법</a>
+</div></details></header>
+{% if ws_on is defined %}<main>
+{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+{{ self.body() }}
+</main>{% else %}{% include '_ws.html' %}<div class="ws ws-legacy">{% include '_ws_side.html' %}<div class="ws-main"><main>
+{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+{% block body %}{% endblock %}
+</main></div></div>{% endif %}
+<div id="sd-toast" style="display:none;position:fixed;right:18px;bottom:18px;z-index:99;background:#0f172a;color:#fff;border-radius:12px;padding:12px 16px;font-size:14px;line-height:1.5;max-width:380px;box-shadow:0 6px 20px rgba(0,0,0,.25)"></div>
+<style>#sd-back{background:#334155;color:#fff;border:0;border-radius:7px;padding:6px 12px;font-weight:800;font-size:14px;cursor:pointer}#sd-back:hover{background:#475569}</style>
+<script>
+// ← 뒤로: 이 프로그램 안에서 이전 화면 (처음 화면이면 상품 목록으로)
+function sdBack(){ if (history.length > 1 && document.referrer.indexOf(location.host) >= 0) history.back(); else location.href = '/hub'; }
+// 바깥 사이트는 모두 이 창 안에서 열기 (이 창이 그 사이트로 이동).
+// ⌘ 누르고 클릭 = 그냥 새 탭.
+function sdToast(html){ const t = document.getElementById('sd-toast'); t.innerHTML = html; t.style.display = 'block'; clearTimeout(window.__sdT); window.__sdT = setTimeout(function () { t.style.display = 'none'; }, 6000); }
+// [⧉ 다른 창]은 바로가기 칸 아래쪽에만 (data-newwin).
+document.addEventListener('click', async function (e) {
+  const nw = e.target.closest && e.target.closest('a[data-newwin]');
+  if (nw) { e.preventDefault(); window.open(nw.href, '_blank'); return; }
+  const a = e.target.closest && e.target.closest('a[href^="http"]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || a.hostname === location.hostname || a.dataset.noframe) return;
+  e.preventDefault();
+  // 기본 열기 설정: 차이나꾹 사이트 = data-cg · 바로가기 칸 = data-tools ('new'면 다른 창). [▭ 한 창] 아이콘은 항상 이 창.
+  const mode = /chinaggook\.domeggook\.com$/.test(a.hostname) ? document.body.dataset.cg : (a.closest('.tile2') ? document.body.dataset.tools : 'same');
+  if (a.dataset.half || (!a.dataset.same && mode === 'half')) { sdHalf(a.href); return; }
+  if (!a.dataset.same && mode === 'new') { window.open(a.href, '_blank'); return; }
+  // 이 창에서 바로 그 사이트로 이동 (로그인이 그대로 됨). 돌아오기 = 오른쪽 위 [← 뒤로 · 🛒 쇼핑몰] (확장 2.4).
+  // ※ 프로그램 화면 속(🪟)에 넣는 방식은 크롬이 '다른 사이트 안의 로그인'을 막아서 윈들리·도매처 등 로그인이 안 됨 → 쓰지 않음.
+  location.href = a.href;
+}, true);
+// ◧ 반쪽 창: 크롬 확장이 있으면 이 창 = 왼쪽 반 · 새 창 = 오른쪽 반으로 나란히. 확장이 없으면 오른쪽 반 크기의 새 창만.
+let sdHalfOk = false;
+window.addEventListener('message', ev => { if (ev.source === window && ev.data && ev.data.sdBestReply === 'split') sdHalfOk = !!(ev.data.res && ev.data.res.ok); });
+// 📸 차이나꾹 자동 캡처: 확장(쇼핑몰 도우미 3.4+)이 차이나꾹 상품 창을 열어 캡처·글자 읽기 → 저장 → 창 닫기
+function sdExtAsk(kind, extra, ms) {   // 확장에 묻고 답 기다리기 (ms 안에 답 없으면 null)
+  return new Promise(resolve => {
+    let done = false;
+    const h = ev => { if (ev.source === window && ev.data && ev.data.sdBestReply === kind) { done = true; window.removeEventListener('message', h); resolve(ev.data.res || null); } };
+    window.addEventListener('message', h);
+    window.postMessage(Object.assign({ sdBest: kind }, extra || {}), location.origin);
+    setTimeout(() => { if (!done) { window.removeEventListener('message', h); resolve(null); } }, ms);
+  });
+}
+async function sdCgShot(url) {
+  const ping = await sdExtAsk('ping', {}, 1500);
+  if (!ping) return { ok: false, noext: true, message: '크롬 확장(쇼핑몰 도우미)이 안 보여요 → chrome://extensions 에서 쇼핑몰 도우미 ↻ 새로고침 후 이 화면 새로고침' };
+  return (await sdExtAsk('cgshot', { url: url }, 70000)) || { ok: false, message: '확장 응답이 없어요 (70초)' };
+}
+
+function sdHalf(url) {
+  const s = { left: screen.availLeft || 0, top: screen.availTop || 0, width: screen.availWidth, height: screen.availHeight };
+  sdHalfOk = false;
+  window.postMessage({ sdBest: 'split', url: url, scr: s }, location.origin);
+  setTimeout(() => {
+    if (sdHalfOk) return;
+    const w = Math.floor(s.width / 2);
+    window.open(url, 'sdHalf', `left=${s.left + w},top=${s.top},width=${w},height=${s.height}`);
+  }, 400);
+}
+document.addEventListener('submit', function (e) {
+  const f = e.target;
+  if (!(f.dataset && f.dataset.cg !== undefined)) return;
+  const sub = e.submitter || {};
+  if (sub.dataset && sub.dataset.half || (!sub.formTarget && document.body.dataset.cg === 'half' && (f.method || 'get').toLowerCase() === 'get')) {
+    e.preventDefault();
+    const fd = new FormData(f); if (sub.name) fd.append(sub.name, sub.value);
+    sdHalf(new URL(f.getAttribute('action') || location.pathname, location.href).href + '?' + new URLSearchParams(fd).toString());
+    return;
+  }
+  if (!sub.formTarget) f.target = document.body.dataset.cg === 'new' ? '_blank' : '';
+}, true);
+</script>
+{% include '_gpt_panel.html' %}
+</body></html>

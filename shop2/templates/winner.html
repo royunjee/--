@@ -1,0 +1,53 @@
+{% extends 'base.html' %}{% block body %}{% set cp_tab = '/coupang/winner' %}{% include '_cptabs.html' %}
+<div class="card" style="border-left:5px solid #f97316"><h2>🏆 위너 가격 맞추기 <span class="muted">— 같은 상품 여러 판매자 중 쿠팡 화면에 보이는 1명(위너) 되기</span></h2>
+  <div class="kpi"><div>확인할 옵션 <b>{{ rows|length }}</b></div><div>위너 아님 <b class="{{ 'bad' if n_lose else '' }}">{{ n_lose }}</b></div><div>바로 맞출 수 있음 <b class="{{ 'good' if n_ok else '' }}">{{ n_ok }}</b></div><div>자동 맞추기 <b>{{ '🤖 켜짐' if cfg.auto else '꺼짐' }}</b></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+    <form method="post" action="/coupang/winner/load"><button class="btn dark" {{ 'disabled' if not has_key }}>① 내 쿠팡 상품 불러오기</button></form>
+    <button class="btn" type="button" onclick="wcheck()">② 🔄 위너 확인 (쿠팡 화면 읽기)</button>
+    <span class="muted">{% if loaded_at %}불러온 때 {{ loaded_at }}{% endif %} · 확인은 크롬이 최소화된 창에서 상품 화면을 열어 읽고 닫아요</span></div>
+  {% if not has_key %}<div class="warn">쿠팡 키가 없어요 → <a href="/coupang">🔐 쿠팡 연결</a></div>{% endif %}
+  <div class="warn" style="margin-top:10px">위너는 가격만으로 정해지지 않아요 (배송 속도·품절·평점도 봄). 그래서 <b>바닥가</b>(이보다 싸면 개당 이익이 최소이익보다 적음) 밑으로는 절대 안 내려요.
+    쿠팡 공식 API에는 위너 정보가 없어서 쿠팡 화면을 읽는 방식이고, 사장님 계정으로는 아직 처음이에요 → 처음 몇 번은 [적용]을 직접 눌러 확인하세요.</div>
+</div>
+
+<form method="post" class="card" action="/coupang/winner/apply">
+  <h2>옵션별 위너 현황</h2>
+  {% if rows %}<table><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('.wv').forEach(x=>x.checked=this.checked)"></th><th>상품 · 옵션</th><th>내 가격</th><th>쿠팡 화면 가격 · 판매자</th><th>판정</th><th>바닥가</th><th>제안</th><th>배송일</th></tr>
+  {% for r in rows %}<tr style="{{ 'background:#fef2f2' if r.st.startswith('❌') else ('background:#f0fdf4' if r.st.startswith('🏆') else '') }}">
+    <td><input type="checkbox" class="wv" name="vid" value="{{ r.vid }}" style="width:auto" {{ 'checked' if r.prop.ok }}></td>
+    <td>{% if r.url %}<a href="{{ r.url }}" data-half="1">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}<div class="muted">{{ r.opt }} · 옵션ID {{ r.vid }}{% if r.pid %} · <a href="/product/{{ r.pid }}">내 상품</a>{% endif %}</div></td>
+    <td><b>{{ r.price|won }}</b></td>
+    <td>{% if r.cap.price %}{{ r.cap.price|won }}<div class="muted">{{ r.cap.seller or '판매자 못 읽음' }}{% if r.cap.others %} · 다른 판매자 {{ r.cap.others }}{% endif %} · {{ r.cap.at }}</div>{% else %}<span class="muted">확인 전</span>{% endif %}</td>
+    <td><b>{{ r.st }}</b></td>
+    <td><input form="wset" name="floor_{{ r.vid }}" value="{{ '' if r.floor_auto else r.floor }}" placeholder="{{ (r.floor|won) if r.floor else '직접 넣기' }}" style="width:96px;padding:4px">{% if r.floor_auto and r.floor %}<div class="muted" style="font-size:11px">원가로 자동 계산</div>{% endif %}</td>
+    <td>{% if r.prop.ok %}<b class="good">{{ r.prop['새 가격']|won }}</b>{% endif %}<div class="muted" style="font-size:12px">{{ r.prop['이유'] }}</div></td>
+    <td>{{ r.days if r.days is not none else '-' }}일</td></tr>{% endfor %}</table>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" onclick="return confirm('체크한 옵션 가격을 제안대로 바꿀까요? (쿠팡에 바로 반영)')">💲 체크한 것 제안 가격으로 바꾸기</button></div>
+  {% else %}<p class="muted">① [내 쿠팡 상품 불러오기]부터 눌러 주세요. 쿠팡 승인이 끝난 상품만 위너 확인이 돼요.</p>{% endif %}
+</form>
+
+<div class="card" id="ship"><h2>📅 배송일 (출고 소요일) 한꺼번에 <span class="muted">— 빠를수록 위너·노출에 유리</span></h2>
+  <form method="post" action="/coupang/winner/ship" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap" onsubmit="document.querySelectorAll('.wv:checked').forEach(x=>{const h=document.createElement('input');h.type='hidden';h.name='vid';h.value=x.value;this.appendChild(h)});return confirm('위 표에서 체크한 상품의 출고 소요일을 바꿀까요?')">
+    <div><label>출고 소요일</label><select name="days" style="width:auto">{% for d in [1,2,3,4,5,7,10,14] %}<option value="{{ d }}" {{ 'selected' if d == 3 }}>{{ d }}일</option>{% endfor %}</select></div>
+    <button class="btn">📅 위 표에서 체크한 상품에 적용</button>
+    <span class="muted">로켓그로스 상품은 쿠팡이 배송해서 해당 없어요. 바꾸면 쿠팡이 다시 심사할 수 있어요.</span></form>
+</div>
+
+<form method="post" action="/coupang/winner/settings" id="wset" class="card"><h2>⚙️ 위너 설정</h2>
+  <div class="grid">
+    <div><label>내 판매자 이름 (쿠팡 화면의 '판매자:' 그대로)</label><input name="vendor" value="{{ cfg.vendor }}" placeholder="넣으면 위너 판정이 정확해져요"></div>
+    <div><label>위너보다 얼마 싸게 (원)</label><input name="step" type="number" value="{{ cfg.step }}"></div>
+    <div><label>최소 이익 (개당 원) → 바닥가 계산</label><input name="min_profit" type="number" value="{{ cfg.min_profit }}"></div></div>
+  <label style="font-weight:400;margin-top:10px;display:block"><input type="checkbox" name="auto" style="width:auto" {{ 'checked' if cfg.auto }}> 🤖 자동 맞추기 — 위너 확인 때 제안이 있으면 바로 바꿈 (바닥가 위에서만 · 옵션마다 3시간에 1번 · 하루 5번)</label>
+  <p class="muted">바닥가 칸(표 안)에 숫자를 넣으면 그 값을 쓰고, 비우면 원가로 자동 계산해요. WING에서 올린 상품은 원가를 몰라서 직접 넣어야 맞춰져요.</p>
+  <button class="btn dark">💾 저장</button></form>
+<script>
+let wOk = false;
+window.addEventListener('message', ev => { if (ev.source === window && ev.data && ev.data.sdBestReply === 'winner') { const r = ev.data.res; wOk = true;
+  sdToast(r && r.ok ? '🔄 쿠팡 상품 화면 ' + r.opened + '개를 읽는 중… 끝나면 이 화면이 저절로 바뀌어요' : '⛔ ' + ((r && r.message) || '크롬 확장 응답 없음')); } });
+function wcheck() { wOk = false; window.postMessage({ sdBest: 'winner' }, location.origin);
+  setTimeout(() => { if (!wOk) sdToast('🔌 크롬 확장(쇼핑몰 도우미 2.8)을 새로고침해 주세요 — chrome://extensions'); }, 1500); }
+(function () { const s0 = {{ stamp|tojson }}; setInterval(async () => { try { const j = await (await fetch('/api/winner/stamp')).json();
+  if (j.stamp !== s0 && !document.activeElement.matches('input,textarea,select')) location.reload(); } catch (e) {} }, 5000); })();
+</script>
+{% endblock %}

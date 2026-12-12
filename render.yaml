@@ -1,0 +1,15 @@
+# Render.com 에 한 번에 올리는 설정 (Blueprint). 저장 공간(/data)이 있어야 상품·설정이 남아요.
+services:
+  - type: web
+    name: shop-ai
+    runtime: docker
+    plan: starter
+    region: singapore
+    healthCheckPath: /healthz
+    disk:
+      name: shop-data
+      mountPath: /data
+      sizeGB: 2
+    envVars:
+      - key: SHOP_PASSWORD
+        sync: false

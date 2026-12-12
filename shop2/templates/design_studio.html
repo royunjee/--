@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko" translate="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google" content="notranslate">
+<title>상세페이지 디자인 제작실 · 쇼핑몰 {{ app_ver }}</title>
+<link rel="stylesheet" href="/static/design/studio.css">
+<script src="/static/design/fabric.min.js"></script>
+<script src="/static/design/jszip.min.js"></script>
+</head><body>
+<header class="top">
+  <a href="/hub" class="home" title="쇼핑몰 홈으로">← 쇼핑몰</a>
+  <b class="brand">🎨 상세페이지 디자인 제작실</b>
+  <button class="b" id="btnProjects" title="상품별 작업 보관함">📁 보관함</button>
+  <input id="projName" class="pname" placeholder="프로젝트 이름">
+  <select id="projKind" title="요가복 기존 판매/신규를 따로 보관"><option>신규</option><option>기존 판매</option><option>템플릿</option></select>
+  <select id="projProduct" title="연결할 상품"></select>
+  <span id="saveState" class="muted">저장 안 됨</span>
+  <span class="sp"></span>
+  <button class="b" id="btnUndo" title="실행 취소 (Ctrl+Z)">↶</button><button class="b" id="btnRedo" title="다시 실행 (Ctrl+Shift+Z)">↷</button>
+  <select id="platform" title="출력할 쇼핑몰"></select>
+  <button class="b btnAuto" style="background:#f97316;border-color:#f97316;color:#fff" title="사진만 넣으면 AI가 보고 쿠팡 기준 상세 15장을 자동 구성">✨ 사진만 넣고 자동 완성</button>
+  <button class="b pri" id="btnDownload">⬇ 다운로드</button>
+  <button class="b" id="btnAttach" title="만든 상세를 프로그램 상품에 연결 → 쿠팡 등록에 사용">🔗 상품에 연결</button>
+  <button class="b" id="btnCanva" title="캔바에서 직접 편집">캔바 ↗</button>
+</header>
+<div class="wrap">
+  <aside class="left">
+    <nav class="tabs" id="leftTabs">
+      <button data-t="scenes" class="on">장면</button><button data-t="photos">사진</button><button data-t="elements">요소</button><button data-t="text">글자</button>
+      <button data-t="templates">템플릿</button><button data-t="refs">레퍼런스</button><button data-t="analyze">장점 분석</button><button data-t="status">기능 상태</button>
+    </nav>
+    <section class="pane on" id="pane-scenes">
+      <div class="row"><select id="addSceneType"></select><button class="b sm" id="btnAddScene">+ 장면</button></div>
+      <div id="sceneList" class="scenes"></div>
+      <p class="muted">장면을 끌어서 순서 변경 · ⧉ 복제 · ✕ 삭제 · 높이는 오른쪽 '장면' 칸에서</p>
+    </section>
+    <section class="pane" id="pane-photos">
+      <button class="b btnAuto" style="width:100%;margin-bottom:8px;background:#f97316;border-color:#f97316;color:#fff">✨ 사진만 넣고 자동 완성 (GPT가 사진 보고 문구)</button>
+      <label class="drop" id="dropZone">📤 사진 여러 장 올리기 (끌어다 놓기 가능)<input type="file" id="fileInput" accept="image/*" multiple hidden></label>
+      <p class="muted">캔바에서 내려받은 이미지도 여기로 올리면 써요. 사진을 캔버스로 끌어다 놓거나 클릭하면 들어가요. 사진 칸 위에 놓으면 그 칸이 바뀌어요.</p>
+      <div class="row"><button class="b sm" id="btnProductPhotos">상품 사진 불러오기</button></div>
+      <div id="assetGrid" class="assets"></div>
+    </section>
+    <section class="pane" id="pane-elements">
+      <h4>도형</h4><div class="grid4" id="shapeBtns"></div>
+      <h4>아이콘</h4><div class="grid6" id="iconBtns"></div>
+      <h4>강조</h4><div class="col">
+        <button class="b sm" data-el="advbox">장점 강조 박스</button><button class="b sm" data-el="badge">원형 배지</button>
+        <button class="b sm" data-el="pill">알약 라벨</button><button class="b sm" data-el="bubble">말풍선</button>
+        <button class="b sm" data-el="frame">사진 칸 (사각)</button><button class="b sm" data-el="frameCircle">사진 칸 (원)</button>
+        <button class="b sm" id="btnCompare">비교표 만들기</button><button class="b sm" id="btnSizeTable">사이즈표 만들기</button>
+      </div>
+    </section>
+    <section class="pane" id="pane-text">
+      <button class="b" data-tx="h1">큰 제목 넣기</button><button class="b" data-tx="h2">작은 제목 넣기</button><button class="b" data-tx="p">본문 넣기</button><button class="b" data-tx="en">영문 장식 글자</button>
+      <h4>폰트 100종</h4><input id="fontSearch" placeholder="폰트 찾기"><div id="fontList" class="fontlist"></div>
+    </section>
+    <section class="pane" id="pane-templates">
+      <select id="tplGroup"></select>
+      <p class="muted">[전체 적용]은 장면을 새로 구성해요(지금 장면은 보관함 사본으로 남겨 둘 수 있어요). [이 장면만]은 지금 장면 하나만 바꿔요.</p>
+      <div id="tplGrid" class="cards"></div>
+    </section>
+    <section class="pane" id="pane-refs">
+      <select id="refGroup"></select>
+      <p class="muted">디자인 연구용이에요. 그대로 복제해서 팔지 말고 배치·흐름만 참고하세요. <b>실제 수집</b> = 사장님 캔바 계정 디자인 · <b>자체 제작</b> = 프로그램이 만든 레이아웃.</p>
+      <div id="refGrid" class="cards"></div>
+      <h4>참고 사이트</h4><div id="refSites" class="col"></div>
+    </section>
+    <section class="pane" id="pane-analyze">
+      <label>상품 (프로그램에 저장된 것)</label><select id="anProduct"></select>
+      <label>1688·차이나꾹 상품 주소</label><input id="anUrl" placeholder="https://detail.1688.com/offer/...">
+      <label>상품번호</label><input id="anNumber">
+      <label>원문 제목</label><input id="anTitle">
+      <label>중국어 상세설명 (붙여넣기)</label><textarea id="anDesc" rows="5" placeholder="高腰 瑜伽套装 四面弹 裸感 ... 聚酯纤维92% 氨纶8%"></textarea>
+      <label>대표 키워드 (한국어)</label><input id="anKeyword" placeholder="요가복 세트">
+      <button class="b btnAuto" style="width:100%;margin:6px 0;background:#f97316;border-color:#f97316;color:#fff">✨ 올린 사진으로 자동 완성 (AI)</button>
+      <div class="row"><button class="b pri" id="btnAnalyze">🔎 분석 (토큰 0)</button><button class="b" id="btnAnalyzeAI" title="AI 작업 탭의 API 키 사용 (유료)">✨ AI로 다듬기</button></div>
+      <div id="anResult"></div>
+    </section>
+    <section class="pane" id="pane-status"><div id="featList"></div><h4>쇼핑몰 규격 안내 주소</h4><div id="platList"></div><button class="b sm" id="btnCheckLinks">주소 열리는지 확인</button></section>
+  </aside>
+  <main class="center" id="center">
+    <div class="ctoolbar"><span id="sceneTitle"></span><span class="sp"></span>
+      <button class="b sm" id="zoomOut">－</button><span id="zoomVal">60%</span><button class="b sm" id="zoomIn">＋</button><button class="b sm" id="zoomFit">맞춤</button></div>
+    <div class="stage" id="stage"><div class="canvasWrap" id="canvasWrap"><canvas id="cv"></canvas></div></div>
+  </main>
+  <aside class="right" id="props"></aside>
+</div>
+
+<div class="modal" id="modal"><div class="box"><div class="mh"><b id="modalTitle"></b><button class="b sm" id="modalClose">✕</button></div><div id="modalBody"></div></div></div>
+<div id="toast"></div>
+<script src="/static/design/studio.js"></script>
+{% include '_gpt_panel.html' %}
+</body></html>

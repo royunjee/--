@@ -1,0 +1,88 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #eab308"><h2>🏆 쇼핑몰별 잘 팔리는 것 — 실시간 <span class="muted">마지막 갱신 <b id="stamp">{{ stamp or '아직 없음' }}</b></span></h2>
+  <div id="extst" class="warn" style="margin:6px 0">크롬 확장 '쇼핑몰 도우미' 확인 중…</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button class="btn" style="background:#ca8a04" type="button" onclick="bestRefresh()">🔄 지금 모두 새로고침 ({{ nurls }}곳)</button>
+    <span class="muted">→ 크롬이 최소화된 창에서 베스트 화면들을 조용히 열어 읽고 닫아요 (1분쯤, 작업 화면은 안 가려요). 이 화면은 새 결과가 오면 저절로 바뀌어요.</span></div>
+  <form method="post" action="/best/settings" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:10px">
+    <div><label>쿠팡 판매량순으로 볼 키워드 (쉼표, 5개까지)</label><input name="cp_kws" value="{{ cp_kws }}" placeholder="레깅스, 물티슈, 사과" style="width:320px"></div>
+    <div><label>자동 새로고침</label><select name="auto_min" id="automin">{% for v, n in [(0, '끄기'), (30, '30분마다'), (60, '1시간마다'), (180, '3시간마다')] %}<option value="{{ v }}" {{ 'selected' if auto == v }}>{{ n }}</option>{% endfor %}</select></div>
+    <button class="btn dark">💾 저장</button></form>
+  <p class="muted" style="margin-top:6px">그냥 베스트 화면을 직접 열어 봐도 확장이 자동으로 읽어 여기에 담아요 (왼쪽 아래 '🏆 쇼핑몰에 베스트 N개 담음'). 자동 새로고침은 맥과 크롬이 켜져 있을 때만 돌아요.</p>
+</div>
+
+<div class="card" style="border-left:5px solid #03c75a"><h2>📊 네이버 검색량 자동 붙이기 <span class="muted">— 네이버 검색광고 '키워드 도구' 공식 API (무료)</span></h2>
+  {% if not has_nad %}<ol style="line-height:1.8;margin:0 0 8px;padding-left:20px">
+    <li><a href="https://searchad.naver.com/" target="_blank" rel="noopener">네이버 검색광고 ↗</a> 가입 (광고비를 안 써도 무료로 가입돼요)</li>
+    <li>로그인 → 오른쪽 위 <b>도구 → API 사용 관리</b> → <b>네이버 검색광고 API 서비스 신청</b></li>
+    <li>나온 <b>액세스 라이선스 · 비밀키 · CUSTOMER_ID</b>를 아래에 붙여넣기</li></ol>
+  <form method="post" action="/best/nad_keys" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div><label>액세스 라이선스</label><input name="NAVER_AD_API_KEY" type="password" autocomplete="off"></div>
+    <div><label>비밀키</label><input name="NAVER_AD_SECRET_KEY" type="password" autocomplete="off"></div>
+    <div><label>CUSTOMER_ID</label><input name="NAVER_AD_CUSTOMER_ID" autocomplete="off" style="width:140px"></div>
+    <button class="btn dark">🔐 키체인에 저장</button></form>
+  {% else %}<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <form method="post" action="/best/volumes"><button class="btn" style="background:#03c75a">📊 검색량 붙이기 (상위 20개)</button></form>
+    <form method="post" action="/best/nad_auto" style="display:flex;gap:6px;align-items:center"><label style="font-weight:400"><input type="checkbox" name="on" style="width:auto" {{ 'checked' if nad_auto }} onchange="this.form.submit()"> 새 베스트가 들어오면 자동으로</label></form>
+    <span class="muted">오늘 {{ nad_used }}/{{ nad_limit }}번 사용 · 하루 지난 낱말만 다시 물어봐요</span></div>
+  {% if niche %}<div style="margin-top:10px"><b>⭐ 베스트에서 뻗어 나온 틈새 키워드</b> <span class="muted">(네이버 연관 키워드 중 월 검색 1천~3만 · 경쟁 낮음/중간)</span>
+    <div style="margin-top:6px;line-height:2">{% for x in niche %}<a href="https://www.coupang.com/np/search?q={{ x.k|urlencode }}&sorter=saleCountDesc" style="display:inline-block;background:#f0fdf4;border-radius:6px;padding:0 8px;margin:0 4px 4px 0;font-size:13px;text-decoration:none;color:#111">{{ x.k }} <span class="muted">{{ '{:,}'.format(x.v) }} · {{ x.comp }}</span></a>{% endfor %}</div></div>{% endif %}
+  {% endif %}
+</div>
+
+{% if per %}<div class="card"><h2>🏪 쇼핑몰별 지금 TOP <span class="muted">🆕 = 직전 새로고침 땐 없던 낱말</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px">
+  {% for x in per %}<div style="border:1px solid #e5e7eb;border-radius:10px;padding:10px">
+    <b>{{ x.name }}</b> <span class="muted">{{ x.at }}</span>
+    <div style="margin:6px 0;line-height:1.9">{% for w in x.words %}<span style="display:inline-block;background:{{ '#dcfce7' if w.new else '#f1f5f9' }};border-radius:6px;padding:0 7px;margin:0 3px 3px 0;font-size:13px">{{ '🆕 ' if w.new }}{{ w.w }} <span class="muted">{{ w.n }}{% if w.v %} · 검색 {{ '{:,}'.format(w.v) }}{% endif %}</span>{% if w.grade and w.grade.startswith('⭐') %} ⭐{% endif %}</span>{% endfor %}</div>
+    {% if x['items'] %}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">{% for it in x['items'][:12] %}
+      <a href="{{ it.href or '#' }}" data-newwin="1" target="_blank" rel="noopener" title="{{ it.t }}" style="text-decoration:none;color:#111;font-size:11.5px;line-height:1.3">
+        <div style="position:relative"><img src="{{ it.img }}" referrerpolicy="no-referrer" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#f1f5f9" onerror="this.style.visibility='hidden'">
+        <span style="position:absolute;left:4px;top:4px;background:#111;color:#fff;border-radius:5px;padding:0 5px;font-weight:700">{{ loop.index }}</span></div>
+        <div style="height:30px;overflow:hidden;margin-top:3px">{{ it.t }}</div></a>{% endfor %}</div>
+    {% else %}<ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.6">{% for tt in x.titles[:10] %}<li>{{ tt[:48] }}</li>{% endfor %}</ol><div class="muted" style="font-size:12px">사진 없음 (붙여넣기로 넣은 목록)</div>{% endif %}</div>{% endfor %}</div></div>{% endif %}
+
+<div class="card"><h2>🖐 직접 열기 · 붙여넣기 <span class="muted">— 확장이 없거나 올웨이즈(앱)일 때</span></h2>
+  <table><tr><th>쇼핑몰</th><th>열기</th><th>읽은 상품</th><th>주소 고치기</th></tr>
+  {% for p in pf %}<tr><td><b>{{ p.name }}</b><div class="muted">{{ p.memo }}</div></td>
+    <td>{% if p.url %}<a class="btn gray" style="padding:5px 10px" href="{{ p.url }}">열기</a> <a href="{{ p.url }}" data-newwin="1" target="_blank" rel="noopener" class="muted">⧉ 다른 창</a>{% else %}<span class="muted">📱 앱에서</span>{% endif %}</td>
+    <td>{{ p.n }}개{% if p.at %} <span class="muted">{{ p.at }}</span>{% endif %}</td>
+    <td><form method="post" action="/best/url" style="display:flex;gap:4px"><input type="hidden" name="platform" value="{{ p.key }}"><input name="url" value="{{ p.raw }}" style="font-size:12px"><button class="btn gray" style="padding:4px 8px;font-size:12px">저장</button></form></td></tr>{% endfor %}</table>
+  <form method="post" action="/best/paste" style="margin-top:12px">
+    <div style="display:flex;gap:8px;align-items:end;margin-bottom:6px"><div><label>어느 쇼핑몰 목록이에요?</label><select name="platform">{% for p in pf %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></div></div>
+    <textarea name="text" rows="7" placeholder="1&#10;코디 라벤다스페셜 3겹 화장지 30m 30롤 3팩&#10;할인율17%원가31,580원판매가25,900원 무료배송&#10;2&#10;…" required></textarea>
+    <button class="btn" style="background:#ca8a04;margin-top:6px">🏆 읽기</button></form>
+</div>
+<div class="card"><h2>📈 모든 쇼핑몰 합계 — 잘 팔리는 낱말 ({{ rows|length }}개)</h2>
+  {% if rows %}<form method="post" action="/best/to_keywords">
+    <table><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('.bk').forEach(x=>x.checked=this.checked)"></th><th>낱말</th><th>베스트 상품 수</th><th>네이버 월 검색</th><th>경쟁</th><th>판정</th><th>어디서</th><th>바로 찾기</th></tr>
+    {% for r in rows %}<tr style="{{ 'background:#fefce8' if r['여러 곳'] }}"><td><input type="checkbox" class="bk" name="kw" value="{{ r['키워드'] }}" style="width:auto" {{ 'checked' if r['여러 곳'] }}></td>
+      <td><b>{{ r['키워드'] }}</b>{% if r['여러 곳'] %} ⭐{% endif %}</td><td>{{ r['등장 상품 수'] }}</td><td>{{ '{:,}'.format(r.v) if r.v else '-' }}</td><td>{{ r.comp or '-' }}</td><td class="{{ 'good' if r.grade.startswith('⭐') else ('bad' if r.grade == '경쟁 심함' else 'muted') }}">{{ r.grade or '-' }}</td><td class="muted">{{ r['플랫폼'] }}</td>
+      <td><a href="https://www.coupang.com/np/search?q={{ r['키워드']|urlencode }}&sorter=saleCountDesc">쿠팡</a> · <a href="https://search.shopping.naver.com/search/all?query={{ r['키워드']|urlencode }}">네이버쇼핑</a> · <a href="/chinaggook">차이나꾹</a></td></tr>{% endfor %}</table>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn">📊 체크한 낱말 → 키워드 목록에 넣기</button></div></form>
+  <form method="post" action="/best/clear" style="margin-top:6px" onsubmit="return confirm('붙여넣은 베스트 목록을 비울까요?')"><button class="btn gray">비우기</button></form>
+  <p class="muted">주의: 베스트에 많이 나온다 = 많이 팔린다지만 경쟁도 세요. 키워드 목록에서 검색량·상품수를 넣어 '⭐ 추천'(경쟁 적은 꼬리 키워드)을 고르세요. 남의 상세페이지·사진은 쓰지 마세요.</p>
+  {% else %}<p class="muted">아직 붙여넣은 베스트 목록이 없어요.</p>{% endif %}
+</div>
+<script>
+const ORIGIN = 'http://127.0.0.1:8600';
+let extOk = false;
+function post(k, extra) { window.postMessage(Object.assign({ sdBest: k }, extra || {}), ORIGIN); }
+window.addEventListener('message', ev => {
+  if (ev.source !== window || !ev.data || !ev.data.sdBestReply) return;
+  const k = ev.data.sdBestReply, r = ev.data.res, box = document.getElementById('extst');
+  if (k === 'ping') {
+    if (r && r.ok) { extOk = true; box.className = 'muted'; box.textContent = '✅ 크롬 확장 연결됨 (v' + r.version + ') · 자동 새로고침 ' + (r.minutes ? r.minutes + '분마다' : '꺼짐');
+      if ((r.minutes || 0) !== {{ auto }}) post('auto', { minutes: {{ auto }} }); }
+  }
+  if (k === 'refresh') sdToast(r && r.ok ? '🔄 베스트 화면 ' + r.opened + '곳을 읽는 중… 잠시 뒤 저절로 바뀌어요' : '⛔ ' + ((r && r.message) || '확장 응답 없음'));
+  if (k === 'auto' && r && r.ok) document.getElementById('extst').textContent = '✅ 크롬 확장 연결됨 · 자동 새로고침 ' + (r.minutes ? r.minutes + '분마다' : '꺼짐');
+});
+post('ping');
+setTimeout(() => { if (!extOk) { const b = document.getElementById('extst'); b.className = 'warn';
+  b.innerHTML = '🔌 크롬 확장이 안 보여요 (또는 옛 버전). 크롬 주소창에 <b>chrome://extensions</b> → \'쇼핑몰 도우미\' <b>새로고침 ↻</b> → 이 화면 새로고침. 그 전엔 아래에서 직접 붙여넣기로 쓸 수 있어요.'; } }, 1500);
+function bestRefresh() { if (!extOk) { sdToast('🔌 크롬 확장을 먼저 새로고침해 주세요'); return; } post('refresh'); }
+const stamp0 = {{ stamp|tojson }};
+setInterval(async () => { try { const j = await (await fetch('/api/best/stamp')).json(); if (j.stamp && j.stamp !== stamp0 && ![...document.querySelectorAll('textarea')].some(x => x.value.trim()) && !document.activeElement.matches('input,textarea,select')) location.reload(); } catch (e) {} }, 10000);
+</script>
+{% endblock %}

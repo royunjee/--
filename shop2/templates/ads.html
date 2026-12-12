@@ -1,0 +1,36 @@
+{% extends 'base.html' %}{% block body %}{% set cp_tab = '/ads' %}{% include '_cptabs.html' %}
+<div class="card" style="border-left:5px solid #2563eb"><h2>📣 쿠팡 광고 보고서 분석 <span class="muted">— 돈만 쓰고 안 팔린 키워드는 빼고, 잘 팔린 키워드는 키우기</span></h2>
+  <ol style="line-height:1.8;margin:0 0 10px;padding-left:20px">
+    <li>쿠팡 광고 센터 → 보고서 → <b>키워드 보고서</b>를 엑셀로 받아요 (기간 14일 이상 추천)</li>
+    <li>엑셀에서 <b>제목줄부터</b> 표 전체를 드래그 → ⌘C → 아래에 ⌘V</li>
+    <li>손익분기 ROAS는 상품마다 달라요 → 아래 표에서 그 상품 값을 고르세요</li></ol>
+  <form method="post" action="/ads">
+    <textarea name="text" rows="7" placeholder="캠페인	키워드	노출수	클릭수	광고비	총 주문수(14일)	총 전환매출액(14일)&#10;…" required>{{ text or '' }}</textarea>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:8px">
+      <div><label>손익분기 ROAS (%)</label><input name="be" id="be" value="{{ be }}" style="width:110px"></div>
+      <div><label>상품에서 가져오기</label><select style="width:auto" onchange="if(this.value)document.getElementById('be').value=this.value"><option value="">고르기</option>
+        {% for p in prods if p.r['손익분기 ROAS'] %}<option value="{{ p.r['손익분기 ROAS'] }}">{{ p.sku }} {{ (p.coupang_name or p.keyword)[:20] }} — {{ p.r['손익분기 ROAS'] }}%</option>{% endfor %}</select></div>
+      <div><label>제외 기준: 주문 0 + 광고비 (원)</label><input name="min_spend" value="3000" style="width:100px"></div>
+      <div><label>또는 클릭 수</label><input name="min_clicks" value="10" style="width:80px"></div>
+      <button class="btn" style="background:#2563eb">📣 분석</button></div>
+  </form>
+</div>
+{% if res and res.rows %}
+<div class="card"><h2>결과 — 키워드 {{ res['합계']['키워드 수'] }}개</h2>
+  <div class="kpi"><div>광고비 <b>{{ res['합계']['광고비']|won }}</b></div><div>광고 매출 <b>{{ res['합계']['매출']|won }}</b></div>
+    <div>전체 ROAS <b class="{{ 'good' if res['합계']['ROAS(%)'] >= be else 'bad' }}">{{ res['합계']['ROAS(%)'] }}%</b><span class="muted">손익분기 {{ be }}%</span></div>
+    <div>버린 광고비 <b class="bad">{{ res['합계']['버린 광고비']|won }}</b><span class="muted">주문 0 키워드</span></div></div>
+  {% set ex = res.rows|selectattr('순', 'equalto', 0)|map(attribute='키워드')|list %}
+  {% set up = res.rows|selectattr('순', 'equalto', 2)|map(attribute='키워드')|list %}
+  <div class="grid2" style="margin-top:12px">
+    <div style="background:#fef2f2;border-radius:10px;padding:10px"><b>⛔ 제외 키워드 ({{ ex|length }})</b> <button type="button" class="btn gray" style="padding:4px 9px;font-size:12px" onclick="cp('ex')">📋 복사</button>
+      <textarea id="ex" rows="4" readonly>{{ ex|join('\n') }}</textarea><div class="muted">쿠팡 광고 → 캠페인 → 제외 키워드에 붙여넣기</div></div>
+    <div style="background:#f0fdf4;border-radius:10px;padding:10px"><b>⭐ 키울 키워드 ({{ up|length }})</b> <button type="button" class="btn gray" style="padding:4px 9px;font-size:12px" onclick="cp('up')">📋 복사</button>
+      <textarea id="up" rows="4" readonly>{{ up|join('\n') }}</textarea><div class="muted">수동 키워드 광고에 넣고 상품명·검색어에도 쓰기</div></div></div>
+  <table style="margin-top:12px"><tr><th>키워드</th><th>판정</th><th>클릭</th><th>광고비</th><th>주문</th><th>매출</th><th>ROAS</th></tr>
+  {% for r in res.rows %}<tr><td><b>{{ r['키워드'] }}</b></td><td class="{{ 'bad' if r['순'] < 2 else ('good' if r['순']==2 else 'muted') }}">{{ r['판정'] }}</td>
+    <td>{{ '{:,}'.format(r['클릭']|int) }}</td><td>{{ r['광고비']|won }}</td><td>{{ r['주문']|int }}</td><td>{{ r['매출']|won }}</td><td>{{ r['ROAS(%)'] }}%</td></tr>{% endfor %}</table>
+</div>
+<script>function cp(id){ const v = document.getElementById(id).value; if (navigator.clipboard) navigator.clipboard.writeText(v); sdToast('📋 복사했어요'); }</script>
+{% endif %}
+{% endblock %}

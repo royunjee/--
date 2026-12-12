@@ -1,0 +1,46 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #334155"><h2>📊 상위노출 키워드 <span class="muted">— 셀러라이프·판다랭크·아이템스카우트·네이버 키워드도구 표를 붙여넣으면 경쟁 적은 키워드를 골라 상품명까지</span></h2>
+  <p style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn dark" href="https://sellerlife.co.kr/" target="_blank" rel="noopener">📈 셀러라이프 열기 ↗</a>
+    <a class="btn gray" href="https://itemscout.io/" target="_blank" rel="noopener">🧪 아이템스카우트 ↗</a>
+    <a class="btn gray" href="https://blackkiwi.net/" target="_blank" rel="noopener">🥝 블랙키위 ↗</a>
+    <a class="btn gray" href="https://pandarank.net/" target="_blank" rel="noopener">🐼 판다랭크 ↗</a>
+    <a class="btn gray" href="https://searchad.naver.com/" target="_blank" rel="noopener">🔑 네이버 키워드도구 (무료) ↗</a>
+    <a class="btn gray" href="https://datalab.naver.com/" target="_blank" rel="noopener">📉 네이버 데이터랩 ↗</a></p>
+  <p><a class="btn" style="background:#2563eb" href="/ads">📣 쿠팡 광고 보고서 분석 (제외 키워드 · 키울 키워드)</a></p>
+  <p class="muted">무료 팁: 쿠팡 검색창 자동완성·연관검색어에 나오는 긴 '꼬리 키워드'가 대표 키워드보다 경쟁이 덜해요. 그 키워드들을 위 사이트에서 검색량·상품수를 확인해 붙여넣으세요.</p>
+  <div class="warn">셀러라이프는 공개 API가 없는 유료 회원 사이트라 이 홈페이지 안에 띄우거나 자동으로 가져올 수 없어요. 대신 셀러라이프 결과 표를 <b>드래그 → ⌘C</b> 해서 아래에 <b>⌘V</b> 하면 키워드·숫자가 그대로 들어와요.</div>
+  <form method="post" action="/keywords/paste">
+    <textarea name="text" rows="6" placeholder="순위	키워드	검색량	상품수	경쟁강도&#10;1	요가복 세트	12,300	45,210	3.68" required></textarea>
+    <div style="display:flex;gap:12px;align-items:end;margin-top:6px">
+      <div><label>어디서 복사했나요</label><select name="source"><option>셀러라이프</option><option>아이템스카우트</option><option>블랙키위</option><option>판다랭크</option><option>네이버</option><option>기타</option></select></div>
+      <label style="font-weight:400"><input type="checkbox" name="append" style="width:auto"> 기존 목록에 더하기</label>
+      <button class="btn">📥 키워드 담기</button></div>
+  </form>
+</div>
+<div class="card"><h2>📋 담은 키워드 ({{ rows|length }}개){% if src %} <span class="muted">{{ src }} · {{ at }}</span>{% endif %}</h2>
+  {% if scored %}<p class="muted">⭐ 추천 = 월 검색 300↑ 이고 경쟁도(상품수÷검색량) 5 이하 → 새 상품이 위로 올라가기 쉬운 꼬리 키워드. 추천 순으로 정렬했어요.</p>{% elif rows %}<p class="muted">표에 '검색량'·'상품수' 열이 있으면 상위노출 추천 등급이 붙어요.</p>{% endif %}
+  {% if rows %}<table><tr><th>✓</th><th>키워드</th>{% if scored %}<th>등급</th><th>경쟁도</th>{% endif %}{% for c in cols %}<th>{{ c }}</th>{% endfor %}{% if not cols and rows[0]['값'] %}{% for v in rows[0]['값'] %}<th>숫자 {{ loop.index }}</th>{% endfor %}{% endif %}<th>바로 찾기</th></tr>
+  {% for r in rows %}<tr style="{{ 'background:#f0fdf4' if r.get('등급','').startswith('⭐') }}"><td><input type="checkbox" class="kwpick" value="{{ r['키워드'] }}" style="width:auto" {{ 'checked' if loop.index <= 3 and r.get('등급','').startswith('⭐') }}></td><td><b>{{ r['키워드'] }}</b></td>
+    {% if scored %}<td class="{{ 'good' if r.get('등급','').startswith('⭐') else ('bad' if r.get('등급')=='경쟁 심함' else 'muted') }}">{{ r.get('등급','-') }}</td><td>{{ r.get('경쟁도','-') }}</td>{% endif %}
+    {% for v in r['값'] %}<td>{{ '{:,}'.format(v) if v is number else '-' }}</td>{% endfor %}
+    <td style="white-space:nowrap"><a class="btn gray" style="padding:5px 9px;font-size:13px" href="{{ r.cp }}" target="_blank" rel="noopener">🛒 쿠팡</a>
+      {% if r.cg %}<a class="btn" style="padding:5px 9px;font-size:13px;background:#e11d48" href="{{ r.cg }}" target="_blank" rel="noopener">🇨🇳 차이나꾹</a>{% endif %}</td></tr>{% endfor %}</table>
+  <div style="margin-top:12px;background:#fff7ed;border-radius:10px;padding:12px">
+    <b>🔤 상품명 만들기</b> <span class="muted">체크한 키워드를 겹치는 낱말 없이 50자 이내로 이어요 (쿠팡은 핵심 속성 + 키워드 3~5개 조합이 좋아요)</span>
+    <div style="display:flex;gap:8px;margin-top:6px"><input id="kwname" readonly><button type="button" class="btn" style="white-space:nowrap" onclick="kwCopy()">📋 복사</button></div>
+  </div>
+  <script>
+  function kwBuild(){ const seen = new Set(), parts = []; document.querySelectorAll('.kwpick:checked').forEach(c => c.value.split(/\s+/).forEach(t => { if (t && !seen.has(t)) { seen.add(t); parts.push(t); } }));
+    let n = ''; for (const t of parts) { if ((n ? n.length + 1 : 0) + t.length > 50) break; n = (n + ' ' + t).trim(); } document.getElementById('kwname').value = n; }
+  function kwCopy(){ const v = document.getElementById('kwname').value; if (navigator.clipboard) navigator.clipboard.writeText(v); const t = document.getElementById('sd-toast'); t.textContent = '📋 복사했어요 → 상품 화면 \'쿠팡 상품명\' 칸에 ⌘V'; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 5000); }
+  document.querySelectorAll('.kwpick').forEach(c => c.addEventListener('change', kwBuild)); kwBuild();
+  </script>
+  {% else %}<p class="muted">아직 없어요.</p>{% endif %}
+</div>
+<form method="post" action="/keywords/cg_template" class="card"><h2>🇨🇳 차이나꾹 검색 연결 {{ '✅ 저장됨' if tpl else '(한 번만)' }}</h2>
+  <p class="muted">차이나꾹에서 아무 단어(예: 요가복)로 검색 → 주소창 주소를 복사해 붙여넣으면, 위 키워드마다 [🇨🇳 차이나꾹] 버튼이 생겨요.</p>
+  <div class="grid"><div style="grid-column:span 2"><label>검색 결과 주소</label><input name="url" value="{{ tpl }}"></div><div><label>그때 넣은 검색어</label><input name="kw" placeholder="요가복"></div></div>
+  <p><button class="btn gray">저장</button></p>
+</form>
+{% endblock %}

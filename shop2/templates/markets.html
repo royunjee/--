@@ -1,0 +1,61 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #16a34a"><h2>🛍 여러 쇼핑몰 등록 <span class="muted">— 쿠팡에 올린 상품을 스마트스토어·11번가·G마켓·옥션·올웨이즈에도</span></h2>
+  <table><tr><th>쇼핑몰</th><th>방식</th><th>지금 상태</th><th>올린 상품</th><th>바로가기</th></tr>
+  {% for k, m in M.items() %}{% set s = st[k] %}<tr><td><b>{{ m['이름'] }}</b></td>
+    <td>{% if m['방식'] == 'API' %}<span class="good">공식 API (무료)</span>{% else %}엑셀 대량등록{% endif %}</td>
+    <td>{% if m['방식'] == '엑셀' %}<span class="muted">✅ 엑셀 만들기 구현 완료 · 판매자센터에 올리는 건 사장님이</span>
+        {% elif not s['keys'] %}<span class="bad">🔌 키 없음 (연결 필요)</span>
+        {% elif not s['ok_at'] %}<span class="bad">⚠️ 키 있음 · 연결 테스트 전</span>
+        {% else %}<span class="good">✅ 연결 확인 {{ s['ok_at'] }}</span> · {{ '🔴 실제 모드' if s['live'] else '🧪 테스트 모드' }}{% endif %}</td>
+    <td>{{ s['cnt'] if m['방식'] == 'API' else '-' }}</td>
+    <td><a href="{{ m['센터'] }}" target="_blank" rel="noopener">판매자센터 ↗</a></td></tr>{% endfor %}</table>
+  <div class="warn" style="margin-top:10px">솔직한 상태: 스마트스토어·11번가 등록은 공개 문서대로 만들었지만 <b>사장님 키로 아직 한 번도 보내 보지 않았어요</b>. 처음엔 🧪 테스트 모드(검사만)로 → 실제 모드로 <b>1개만</b> → 판매자센터에서 확인 → 그다음 여러 개. 스마트스토어는 <b>'전시 중지'</b>로 올라가서 사장님이 켜기 전엔 고객에게 안 보여요.</div>
+</div>
+
+<div class="card"><h2>1️⃣ 상품 고르고 보내기</h2>
+  <form method="post" action="/markets/register" id="mform">
+    <table><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('.mpick').forEach(x=>x.checked=this.checked)"></th><th>상품</th><th>판매가</th><th>상세</th><th>올라간 곳</th></tr>
+    {% for p in prods %}<tr><td><input type="checkbox" class="mpick" name="ids" value="{{ p.id }}" style="width:auto"></td>
+      <td><a href="/product/{{ p.id }}">{{ p.sku }}</a> {{ (p.coupang_name or p.keyword)[:34] }}</td><td>{{ p.sell_price|won }}</td>
+      <td class="{{ 'good' if p.detail_status == '완성' else 'muted' }}">{{ p.detail_status or '없음' }}</td>
+      <td>{% if p.seller_product_id %}쿠팡 {% endif %}{% for mk, no in (p.market_ids or {}).items() %}{{ M[mk]['이름'] if mk in M else mk }} #{{ no }} {% endfor %}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">상품이 없어요. 🧩 작업대에서 먼저 넣어 주세요.</td></tr>{% endfor %}</table>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn" name="market" value="naver" style="background:#03c75a" onclick="return confirm('체크한 상품을 스마트스토어로? ({{ '실제로 보내요 · 전시 중지 상태' if st.naver.live else '테스트 모드: 검사만, 안 보내요' }})')">🟢 스마트스토어로</button>
+      <button class="btn" name="market" value="st11" style="background:#ef4444" onclick="return confirm('체크한 상품을 11번가로? ({{ '실제로 보내요' if st.st11.live else '테스트 모드: 검사만, 안 보내요' }})')">🔴 11번가로</button>
+      <button class="btn gray" type="button" onclick="xl()">📤 G마켓·옥션·올웨이즈용 엑셀 받기</button></div>
+  </form>
+  <p class="muted">엑셀 쓰는 법: 받은 엑셀 열기 → ESM+ (G마켓·옥션) <b>상품 → 엑셀 대량등록</b> / 올웨이즈 판매자센터 <b>상품 → 대량 등록</b>에서 그쪽 양식을 받아 → 같은 이름의 칸끼리 복사·붙여넣기. 카테고리·고시정보 코드는 그 쇼핑몰 양식에서 골라야 해요.</p>
+</div>
+<script>function xl(){ const ids=[...document.querySelectorAll('.mpick:checked')].map(x=>x.value).join(','); location.href='/markets/excel.xlsx'+(ids?'?ids='+ids:''); }</script>
+
+{% for k in ['naver', 'st11'] %}{% set m = M[k] %}{% set s = st[k] %}
+<div class="card" style="border-left:5px solid {{ '#03c75a' if k == 'naver' else '#ef4444' }}"><h2>2️⃣ {{ m['이름'] }} 연결 · 설정</h2>
+  {% if k == 'naver' %}<ol style="line-height:1.8;margin:0 0 8px;padding-left:20px">
+    <li><a href="{{ m['키발급'] }}" target="_blank" rel="noopener">커머스API센터 ↗</a> → 스마트스토어 아이디로 로그인 → <b>애플리케이션 등록</b> → 종류 <b>'내 스토어 애플리케이션'</b></li>
+    <li><b>API 호출 IP</b>에 지금 집 인터넷 주소를 넣어요 (네이버에 '내 아이피' 검색하면 나와요) — 와이파이가 바뀌면 다시 넣어야 해요</li>
+    <li>만들어진 <b>애플리케이션 ID</b>와 <b>시크릿</b>을 아래에 붙여넣기 → [연결 테스트]</li></ol>
+  {% else %}<ol style="line-height:1.8;margin:0 0 8px;padding-left:20px">
+    <li><a href="{{ m['키발급'] }}" target="_blank" rel="noopener">11번가 OPEN API 센터 ↗</a> → 셀러 아이디로 로그인 → <b>서비스 등록/확인</b> → Seller API 신청</li>
+    <li>API 호출 IP 등록 → 받은 <b>API KEY</b>를 아래에 붙여넣기 → [연결 테스트]</li></ol>{% endif %}
+  <form method="post" action="/markets/{{ k }}/keys" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    {% for n in ('NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET') if k == 'naver' %}<div><label>{{ '애플리케이션 ID' if 'ID' in n else '애플리케이션 시크릿' }}</label><input name="{{ n }}" type="password" autocomplete="off" placeholder="{{ '저장됨 (바꿀 때만 넣기)' if s['keys'] else '' }}"></div>{% endfor %}
+    {% if k == 'st11' %}<div><label>API KEY</label><input name="ST11_API_KEY" type="password" autocomplete="off" placeholder="{{ '저장됨 (바꿀 때만 넣기)' if s['keys'] else '' }}"></div>{% endif %}
+    <button class="btn dark">🔐 키체인에 저장</button></form>
+  <div style="display:flex;gap:8px;margin-top:8px">
+    <form method="post" action="/markets/{{ k }}/test"><button class="btn" {{ 'disabled' if not s['keys'] }}>🔌 연결 테스트</button></form>
+    {% if s['keys'] %}<form method="post" action="/markets/{{ k }}/keys/delete" onsubmit="return confirm('키를 지울까요?')"><button class="btn gray">키 지우기</button></form>{% endif %}</div>
+  {% if k == 'naver' and s['keys'] %}
+  <div class="grid2" style="margin-top:10px">
+    <form method="post" action="/markets/naver/category"><label>카테고리 찾기 (예: 레깅스, 사과)</label><div style="display:flex;gap:6px"><input name="word" value="{{ word or '' }}"><button class="btn gray">🔎</button></div></form>
+    <form method="post" action="/markets/naver/origin"><label>원산지 코드 찾기 (예: 중국, 국산)</label><div style="display:flex;gap:6px"><input name="word"><button class="btn gray">🔎</button></div></form></div>
+  {% if found is not none %}<table style="margin-top:6px"><tr><th>번호</th><th>카테고리</th></tr>{% for x in found %}<tr><td><b>{{ x.id }}</b></td><td>{{ x.name }}</td></tr>{% else %}<tr><td colspan="2" class="muted">못 찾았어요</td></tr>{% endfor %}</table>{% endif %}
+  {% if origins is not none %}<table style="margin-top:6px"><tr><th>코드</th><th>원산지</th></tr>{% for x in origins %}<tr><td><b>{{ x.code }}</b></td><td>{{ x.name }}</td></tr>{% else %}<tr><td colspan="2" class="muted">못 찾았어요</td></tr>{% endfor %}</table>{% endif %}
+  {% endif %}
+  <form method="post" action="/markets/{{ k }}/settings" style="margin-top:10px">
+    <div class="grid2">{% for f in F[k] %}<div><label>{{ L[f] }}</label><input name="{{ f }}" value="{{ s['set'].get(f, '') }}"></div>{% endfor %}</div>
+    <label style="font-weight:400;margin-top:8px;display:block"><input type="checkbox" name="live" style="width:auto" {{ 'checked' if s['live'] }} {{ 'disabled' if not s['ok_at'] }}> 🔴 실제 모드 (진짜로 보내기) — 연결 테스트 ✅ 후에만</label>
+    <button class="btn dark" style="margin-top:6px">💾 저장</button></form>
+  {% if k == 'st11' %}<p class="muted">11번가 카테고리 번호·택배사 코드·고시 유형 코드는 셀러오피스 상품등록 화면이나 OPEN API 센터 문서에서 확인해 넣어 주세요 (이 칸들은 아직 실제 키로 확인 전).</p>{% endif %}
+</div>{% endfor %}
+{% endblock %}

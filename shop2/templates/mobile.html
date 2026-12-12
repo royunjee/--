@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #2563eb;max-width:760px"><h2>📱 휴대폰으로 보기 <span class="muted">— 집 와이파이에서만 · 열쇠 주소로</span></h2>
+  {% if not local %}<div class="msg">📱 지금 휴대폰으로 보고 있어요. 켜고 끄기는 맥에서 해요.</div>{% endif %}
+  <p style="font-size:17px">지금: {% if on %}<b class="good">켜짐</b> — 같은 와이파이의 휴대폰에서 열려요{% else %}<b class="bad">꺼짐</b> — 이 맥에서만 열려요{% endif %}</p>
+  {% if local %}<form method="post" action="/mobile/set" style="display:flex;gap:8px;flex-wrap:wrap">
+    {% if on %}<button class="btn gray" name="on" value="0">끄기 (이 맥에서만)</button>
+    {% else %}<button class="btn" style="background:#2563eb" name="on" value="1">📱 휴대폰으로 보기 켜기</button>{% endif %}
+    <button class="btn gray" name="new_token" value="1" onclick="return confirm('새 열쇠를 만들까요? 예전 주소로 들어온 휴대폰은 다시 들어와야 해요.')">🔑 새 열쇠</button></form>{% endif %}
+  {% if on and url and local %}
+  <div style="margin-top:16px;background:#eff6ff;border-radius:12px;padding:16px">
+    <div class="muted">휴대폰에서 열 주소 (한 번 열면 30일 동안 그냥 열려요)</div>
+    <div style="font:700 22px/1.4 ui-monospace,Menlo,monospace;word-break:break-all;margin:6px 0" id="murl">{{ url }}</div>
+    <button class="btn dark" type="button" onclick="navigator.clipboard.writeText(document.getElementById('murl').textContent).then(()=>sdToast('📋 복사했어요 → 카카오톡 \'나와의 채팅\'에 붙여넣고 휴대폰에서 누르기'))">📋 주소 복사</button>
+  </div>
+  <ol style="line-height:1.9;margin-top:12px">
+    <li>[📋 주소 복사] → 카카오톡 <b>나와의 채팅</b>에 붙여넣기 → 휴대폰에서 그 주소 누르기</li>
+    <li>휴대폰이 <b>집 와이파이</b>에 연결돼 있어야 해요 (데이터·밖에서는 안 열려요)</li>
+    <li>맥에 "Python이 들어오는 연결을 허용할까요?"가 뜨면 <b>허용</b></li>
+    <li>맥이 켜져 있어야 해요 (잠자기면 안 열려요)</li></ol>
+  {% elif on and not ip and local %}<div class="warn">와이파이 주소를 못 찾았어요. 맥이 와이파이에 연결돼 있는지 확인해 주세요.</div>{% endif %}
+  <div class="warn" style="margin-top:12px">열쇠 주소를 아는 사람은 같은 와이파이에서 쇼핑몰을 볼 수 있어요. 남에게 보내지 마세요. 의심되면 [🔑 새 열쇠]. 쿠팡 등록·결제 같은 안전장치는 휴대폰에서도 똑같아요.</div>
+</div>
+{% endblock %}

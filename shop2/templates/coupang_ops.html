@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% block body %}{% set cp_tab = '/coupang/ops' %}{% include '_cptabs.html' %}
+<div class="card" style="border-left:5px solid #f97316"><h2>🛒 쿠팡 운영실 <span class="muted">— WING에 들어가지 않고 여기서: 등록 승인 요청 · 가격 · 재고 · 판매 중지/재개 · 배송일 · 로켓그로스</span></h2>
+  <p><a class="btn" style="background:#f97316" href="/coupang/fulfill">📦 주문 처리 (발주확인 · 도매처 발주서 · 송장)</a></p>
+  {% if not has_key %}<div class="warn">쿠팡 키가 없어요 → <a href="/coupang#keys">🔐 키 넣기</a> (키가 있어야 내 쿠팡 상품을 불러와요)</div>{% endif %}
+  {% if err %}<div class="warn">⛔ 쿠팡 응답 오류: {{ err }}</div>{% endif %}
+  <form method="get" style="display:flex;gap:8px;align-items:end">
+    <div style="flex:1"><label>상품명으로 찾기</label><input name="q" value="{{ q }}" placeholder="비우면 전체"></div><button class="btn gray">찾기</button>
+    <a class="btn dark" href="https://wing.coupang.com/" target="_blank" rel="noopener">WING ↗</a></form>
+</div>
+<div class="card"><h2>📦 내 쿠팡 상품 {% if rows %}({{ rows|length }}개{{ ' · 더 있음' if nxt }}){% endif %}</h2>
+  {% if rows %}<form method="post" action="/coupang/ops/bulk" onsubmit="return confirm('고른 상품에 한꺼번에 적용할까요?')">
+  <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;background:#fff7ed;border-radius:10px;padding:10px;margin-bottom:10px">
+    <b>✔ 고른 상품 한꺼번에:</b>
+    <select name="action" style="width:auto"><option value="ship_days">📅 배송일(출고 소요일)을</option><option value="price_won">💲 가격을 ± 원</option><option value="price_pct">💲 가격을 ± %</option></select>
+    <input name="value" placeholder="예: 3 / -500 / 5" style="width:120px"><button class="btn">적용</button>
+    <span class="muted">가격은 옵션마다 지금 값에서 더하고 빼요 (10원 단위)</span></div>
+  <table><tr><th><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('.sp').forEach(x=>x.checked=this.checked)"></th><th>쿠팡 상품ID</th><th>상품명</th><th>상태</th><th>등록일</th><th>내 프로그램</th><th></th></tr>
+  {% for r in rows %}<tr><td><input type="checkbox" class="sp" name="spid" value="{{ r['상품ID'] }}" style="width:auto"></td><td>{{ r['상품ID'] }}</td><td>{{ r['상품명'] }}</td>
+    <td class="{{ 'good' if '승인완료' in r['상태'] else ('bad' if '반려' in r['상태'] else '') }}">{{ r['상태'] }}</td><td>{{ r['등록일'] }}</td>
+    <td>{% if mine.get(r['상품ID']) %}<a href="/product/{{ mine[r['상품ID']].id }}">{{ mine[r['상품ID']].sku }}</a>{% else %}<span class="muted">WING에서 올림</span>{% endif %}</td>
+    <td><a class="btn" style="padding:6px 12px;font-size:14px" href="/coupang/ops/{{ r['상품ID'] }}">관리 →</a></td></tr>{% endfor %}</table></form>
+  {% if nxt %}<p><a class="btn gray" href="/coupang/ops?token={{ nxt }}&q={{ q }}">다음 50개 →</a></p>{% endif %}
+  {% elif has_key and not err %}<p class="muted">쿠팡에 등록된 상품이 없어요.</p>{% endif %}
+</div>
+<div class="card" id="rg"><h2>🚀 로켓그로스 현황 · 🧾 주문</h2>
+  <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" onclick="load('/coupang/rg')">🚀 로켓창고 재고 보기</button>
+    <button class="btn gray" onclick="load('/coupang/orders?days=7')">🧾 최근 7일 주문</button>
+    <a class="btn gray" href="https://wing.coupang.com/" target="_blank" rel="noopener">로켓그로스 입고 신청은 WING ↗</a></p>
+  <div id="out" class="muted">버튼을 누르면 쿠팡에서 바로 읽어 와요 (읽기 전용).</div>
+</div>
+<script>
+async function load(u){const o=document.getElementById('out');o.textContent='불러오는 중…';
+ try{const j=await (await fetch(u)).json(); if(!j.ok){o.innerHTML='<span class="bad">⛔ '+(j.error||'실패').replace(/</g,'&lt;')+'</span>';return}
+ const d=j.data||[]; if(!d.length){o.textContent='결과 0건';return}
+ const ks=Object.keys(d[0]); o.innerHTML='<table><tr>'+ks.map(k=>'<th>'+k+'</th>').join('')+'</tr>'+d.map(r=>'<tr>'+ks.map(k=>'<td>'+String(r[k]??'').replace(/</g,'&lt;')+'</td>').join('')+'</tr>').join('')+'</table>';
+ }catch(e){o.textContent='프로그램 응답 없음'}}
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="background:linear-gradient(120deg,#eef2ff,#fff);border:1px solid #c7d2fe">
+<h2>🏬 국내 도매처 한눈에 보기</h2><p>운동복·러닝용품 국내 공급처를 여기서 바로 열고, 배송비를 포함한 실제 견적은 따로 비교하세요.</p>
+<a class="btn" href="/wholesale/compare">🧮 배송비 포함 최저가 비교 →</a> <a class="btn gray" href="/studio">상품 작업실 →</a>
+</div>
+<div class="hub-grid">{% for x in sources %}<div class="hub-tile"><strong>{{x.name}}</strong><p class="muted">{{x.desc}}</p>
+<a class="btn" href="{{x.url}}" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 사이트 열기</a>
+<button class="btn gray" type="button" onclick="showWholesaleSite({{x.url|tojson}},{{x.name|tojson}})">▣ 아래 창에서 보기</button>
+</div>{% endfor %}</div>
+<div class="card" id="wholesale-site" style="display:none"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h2 id="wholesale-site-name">도매처</h2><a class="btn gray" id="wholesale-site-new" target="_blank" data-noframe="1" rel="noopener noreferrer">↗ 새 창 열기</a></div>
+<iframe id="wholesale-site-frame" title="도매처 사이트" style="width:100%;height:520px;border:1px solid #e2e8f0;border-radius:10px"></iframe>
+<p class="muted">외부 도매처에서 내부 창 표시를 차단할 수 있어요. 표시되지 않으면 새 창으로 열어주세요. 로그인은 원본 사이트에서 유지됩니다.</p></div>
+<script>function showWholesaleSite(url,name){document.getElementById('wholesale-site').style.display='block';document.getElementById('wholesale-site-name').textContent=name;document.getElementById('wholesale-site-frame').src=url;document.getElementById('wholesale-site-new').href=url;document.getElementById('wholesale-site').scrollIntoView({behavior:'smooth'});}</script>
+<div class="card"><b>📌 안내</b><p class="muted">이곳은 실제 도매처로 이동하는 기능이에요. 상품 가격·배송료 자동 수집이나 실시간 재고 조회는 연동되지 않았어요. 비교 탭에서 확인한 견적을 저장해 정렬할 수 있습니다.</p></div>
+{% endblock %}

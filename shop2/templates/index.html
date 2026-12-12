@@ -1,0 +1,43 @@
+{% extends 'base.html' %}{% block body %}
+<div class="kpi">
+  <div>목표 60개 중 <b>{{ total }}개</b><div class="bar"><div style="width:{{ [total*100//goal,100]|min }}%"></div></div></div>
+  <div>상세페이지 완성 <b>{{ st['완성'] }}</b></div><div>등록 준비완료 <b>{{ st['준비완료'] }}</b></div>
+  <div>쿠팡 등록됨 <b>{{ st['등록됨'] }}</b></div><div>실패 <b class="{{ 'bad' if st['실패'] else '' }}">{{ st['실패'] }}</b></div>
+</div>
+<div class="card">
+  {% if mode == 'test' %}<div class="warn">🧪 <b>테스트 모드</b> — 쿠팡에 아무것도 보내지 않고 등록 데이터만 검사해요. (키 저장 + 설정에서 실제 모드)</div>{% endif %}
+  {% if stopped %}<div class="warn">⛔ <b>판매중지 상태</b> — 자동 등록을 하지 않아요. [쿠팡 연결·설정]에서 끌 수 있어요.</div>{% endif %}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <a class="btn" style="background:#f97316;font-size:17px" href="/studio">🧩 한 화면 작업대</a>
+    <a class="btn" style="background:#e11d48" href="/chinaggook">🇨🇳 차이나꾹에서 가져오기</a>
+    <a class="btn gray" href="/product/new">➕ 직접 입력</a>
+    <form method="post" action="/import" enctype="multipart/form-data" style="display:flex;gap:6px;align-items:center">
+      <input type="file" name="file" accept=".csv" style="width:240px"><button class="btn gray">📥 CSV 일괄 가져오기</button></form>
+    <a href="/import/template.csv" class="muted">CSV 양식 받기</a>
+    <form method="post" action="/generate/all"><button class="btn dark" {{ 'disabled title="상품 1개를 먼저 완성하세요" style="opacity:.45"'|safe if not st['완성'] }}>🛠 상세페이지 일괄 자동 제작</button></form>
+    <form method="post" action="/register"><button class="btn">🚀 준비된 상품 쿠팡 일괄 등록</button></form>
+  </div>
+</div>
+{% include '_tools.html' %}
+<div class="card"><h2>키워드별 분류</h2>
+  <form method="get" style="display:flex;gap:8px;margin-bottom:8px">
+    <select name="category" style="width:180px"><option value="">전체 카테고리</option>{% for c0 in cats %}<option {{ 'selected' if c0==cat }}>{{ c0 }}</option>{% endfor %}</select>
+    <button class="btn gray">보기</button></form>
+  {% for c0, kws in groups.items() %}<div><b>{{ c0 }}</b> — {% for k, n in kws.items() %}<a href="/?category={{ c0 }}&keyword={{ k }}">{{ k }} ({{ n }})</a>{{ ' · ' if not loop.last }}{% endfor %}</div>{% endfor %}
+</div>
+<div class="card"><h2>상품 목록 {% if cat or kw %}<span class="muted">({{ cat }} {{ kw }})</span>{% endif %}</h2>
+<table><tr><th>코드</th><th>카테고리 · 키워드</th><th>쿠팡 상품명</th><th>개당 원가</th><th>판매가</th><th>순이익 · 이익률</th><th>경쟁가 (최저/중간)</th><th>상세페이지</th><th>상태</th></tr>
+{% for r in rows %}<tr>
+  <td><a href="/product/{{ r.id }}">{{ r.sku }}</a></td><td>{{ r.category }}<br><span class="muted">{{ r.keyword }}</span></td>
+  <td>{{ r.coupang_name or '—' }}</td><td>{{ r.m['원가']['개당 원가']|won }}</td>
+  <td>{{ r.sell_price|won }}{% if not r.sell_price %}<br><span class="muted">추천 {{ r.m['목표이익 판매가']|won }}</span>{% endif %}</td>
+  <td>{% if r.m.get('순이익') is not none %}<span class="{{ 'good' if r.m['순이익']>0 else 'bad' }}">{{ r.m['순이익']|won }}</span> · {{ r.m['이익률(%)'] }}%{% else %}—{% endif %}</td>
+  <td>{% if r.comp['개수'] %}{{ r.comp['최저']|won }} / {{ r.comp['중간']|won }}{% else %}<span class="muted">없음</span>{% endif %}</td>
+  <td>{% set ds = r.detail_status or '미제작' %}<b class="{{ 'good' if ds=='완성' else ('bad' if ds in ('검수 실패','정보 부족') else '') }}">{{ ds }}</b>
+      {% if r.detail_report and r.detail_report.get('missing') %}<br><span class="muted">누락: {{ r.detail_report['missing']|join(', ') }}</span>{% endif %}</td>
+  <td>{{ r.status }}{% if r.miss %}<br><span class="muted">필요: {{ r.miss|join(', ') }}</span>{% endif %}{% if r.last_error %}<br><span class="bad">{{ r.last_error[:80] }}</span>{% endif %}</td>
+</tr>{% else %}<tr><td colspan="9" class="muted">상품이 없어요. [➕ 상품 하나 추가] 또는 CSV로 가져오세요.</td></tr>{% endfor %}
+</table></div>
+<div class="card"><h2>기능별 상태</h2><table><tr><th>기능</th><th>상태</th><th>설명</th></tr>
+{% for f in feats %}<tr><td>{{ f[0] }}</td><td>{{ f[1] }}</td><td class="muted">{{ f[2] }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

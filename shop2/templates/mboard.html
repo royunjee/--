@@ -1,0 +1,91 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Marketplace Board</div>
+  <div class="ws-title">{{ (info['이름'] ~ ' 상황판') if m else '마켓 상황판' }}</div>
+  <p class="ws-sub">스마트스토어 · 11번가 · G마켓 · 옥션의 주문과 상품을 한 화면에서. 고객 이름·주소·전화번호는 저장하지 않아요.</p>
+  <div class="ws-pills" style="margin-bottom:14px"><a class="ws-pill {{ 'on' if not m }}" href="/mboard">전체</a>
+    {% for c in cards %}<a class="ws-pill {{ 'on' if m == c.key }}" href="/mboard?m={{ c.key }}">{{ c['이름'] }} · {{ c.sum.n }}</a>{% endfor %}
+    <a class="ws-pill" href="/hub/coupang">🛒 쿠팡은 쿠팡 상황실 →</a></div>
+  <div class="ws-actions">
+    {% if not m or info['방식'] == 'API' %}<form method="post" action="/mboard/sync"><input type="hidden" name="m" value="{{ m }}"><button class="ws-btn pri">🔄 {{ '지금 불러오기' if m else '스마트스토어·11번가 지금 불러오기' }}</button></form>{% endif %}
+    {% if m and info['방식'] == '엑셀' or not m %}<button class="ws-btn" type="button" onclick="document.getElementById('esm').open=true;document.getElementById('esm').scrollIntoView({behavior:'smooth'})">⬆ G마켓·옥션 주문 엑셀 올리기</button>{% endif %}
+    {% if m %}<a class="ws-btn" href="{{ info['센터'] }}" target="_blank" rel="noopener" data-noframe="1">{{ info['이름'] }} 판매자센터 ↗</a>{% endif %}
+    <a class="ws-btn" href="/settings">⚙️ API 키</a>
+    <span class="muted" style="align-self:center;font-size:13px">자동 새로고침: {{ ('%d분마다 (이 화면이 열려 있을 때)' % cfg.auto) if cfg.auto else '꺼짐' }}</span></div>
+
+  <div class="ws-kpis">
+    {% for g in groups[:5] %}<a href="?{{ ('m=' ~ m ~ '&') if m }}g={{ g|urlencode }}" class="ws-kpi {{ 'warn' if loop.first and total.cnt[g] or (loop.index == 5 and total.cnt[g]) }}" style="text-decoration:none;{{ 'outline:2px solid #2563eb' if grp == g }}">
+      <div class="l">{{ g }}</div><div class="n">{{ total.cnt[g] }}</div><div class="s">{{ ['결제 끝 · 발주확인 필요','발주확인 끝 · 송장 넣기','택배 이동 중','구매확정 포함','처리 확인'][loop.index0] }}</div></a>{% endfor %}
+    <div class="ws-kpi good"><div class="l">주문 금액 (취소 제외)</div><div class="n" style="font-size:24px">{{ '{:,}'.format(total.amount) }}원</div><div class="s">불러온 주문 기준</div></div>
+  </div>
+
+  {% if not m %}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:16px">
+    {% for c in cards %}<a href="/mboard?m={{ c.key }}" class="ws-card" style="margin:0;text-decoration:none;color:inherit;border-top:5px solid {{ c.color }}">
+      <div style="display:flex;justify-content:space-between"><b style="font-size:18px">{{ c['이름'] }}</b><span class="ws-tag {{ 'green' if c['방식'] == 'API' else 'blue' }}">{{ c['방식'] }}</span></div>
+      <div class="d" style="margin:6px 0">{% if c['방식'] == 'API' and not c.has %}<span style="color:#b91c1c">🔌 키 없음 → ⚙️ 설정</span>{% elif c.err %}<span style="color:#b91c1c">❌ {{ c.err[:70] }}</span>{% elif c.at %}마지막 {{ c.at[5:16] }}{% else %}아직 안 불러옴{% endif %}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">{% for g in groups[:5] %}{% if c.sum.cnt[g] %}<span class="ws-tag {{ 'red' if loop.first else ('amber' if loop.index == 2 else '') }}">{{ g }} {{ c.sum.cnt[g] }}</span>{% endif %}{% endfor %}{% if not c.sum.n %}<span class="ws-tag">주문 0</span>{% endif %}</div>
+      <div class="d" style="margin-top:8px">이 프로그램으로 올린 상품 {{ c.regs }}개</div></a>{% endfor %}</div>{% endif %}
+
+  {% if m == 'naver' %}<div class="ws-pills"><a class="ws-pill {{ 'on' if tab == 'orders' }}" href="/mboard?m=naver">🧾 주문</a><a class="ws-pill {{ 'on' if tab == 'products' }}" href="/mboard?m=naver&tab=products">📦 상품</a></div>{% endif %}
+  {% if m in ('st11', 'gmarket', 'auction') %}<div class="ws-pills"><a class="ws-pill {{ 'on' if tab == 'orders' }}" href="/mboard?m={{ m }}">🧾 주문</a><a class="ws-pill {{ 'on' if tab == 'products' }}" href="/mboard?m={{ m }}&tab=products">📦 상품</a></div>{% endif %}
+
+  {% if tab == 'products' and m %}
+  <div class="ws-card"><h3>📦 {{ info['이름'] }} 상품</h3>
+    {% if m == 'naver' %}<form method="post" action="/mboard/products" style="margin-bottom:10px"><button class="ws-btn sm pri">🔄 스마트스토어 상품 불러오기</button> <span class="muted">{{ ('마지막 ' ~ pat ~ ' · 전체 ' ~ ptotal ~ '개') if pat }}</span></form>
+      {% if prods %}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px">{% for p in prods %}<a href="/mboard/product?no={{ p.no }}" style="text-decoration:none;color:inherit;border:1px solid #e2e8f0;border-radius:12px;padding:10px">
+        {% if p.img %}<img src="{{ p.img }}" referrerpolicy="no-referrer" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#f1f5f9" onerror="this.style.visibility='hidden'">{% endif %}
+        <div style="font-size:13px;font-weight:700;margin-top:6px;height:34px;overflow:hidden">{{ p.name }}</div>
+        <div style="font-size:13px">{{ '{:,}'.format(p.price) }}원 · 재고 {{ p.stock }}</div>
+        <div><span class="ws-tag {{ 'green' if p.status == 'SALE' else 'amber' }}">{{ {'SALE':'판매중','OUTOFSTOCK':'품절','SUSPENSION':'판매중지','WAIT':'대기'}.get(p.status, p.status) }}</span> {% if p.display == 'SUSPENSION' %}<span class="ws-tag red">전시중지</span>{% endif %}</div></a>{% endfor %}</div>{% endif %}
+    {% else %}<p class="d">{{ info['이름'] }} 상품 목록 API는 아직 연결 전이에요. 이 프로그램으로 올린 상품과 판매자센터 바로가기를 보여 드려요.</p>{% endif %}
+    {% if mine %}<h3 style="margin-top:16px;font-size:16px">이 프로그램으로 올린 상품 ({{ mine|length }})</h3>
+      <table class="ws-table"><tr><th>상품</th><th>판매가</th><th>마켓 상품번호</th></tr>{% for p in mine %}<tr><td><a href="/product/{{ p.id }}">{{ p.coupang_name or p.keyword }}</a></td><td>{{ '{:,}'.format(p.sell_price or 0) }}원</td><td>{{ (p.market_ids or {}).get(m) or (p.market_ids or {}).get('esm') }}</td></tr>{% endfor %}</table>{% endif %}
+    <p style="margin-top:10px"><a class="ws-link" href="{{ info['센터'] }}" target="_blank" rel="noopener" data-noframe="1">{{ info['이름'] }} 판매자센터 ↗</a><a class="ws-link" href="/markets">🛍 다른 쇼핑몰에 상품 올리기 →</a></p></div>
+  {% else %}
+  <form method="post" class="ws-card" id="orders"><h3>🧾 주문 {{ orders|length }}건{% if grp %} · {{ grp }} <a class="ws-pill" href="/mboard{{ ('?m=' ~ m) if m }}">전체 보기</a>{% endif %}</h3>
+    {% if orders %}<div style="overflow-x:auto"><table class="ws-table">
+      <tr>{% if m == 'naver' %}<th><input type="checkbox" onclick="document.querySelectorAll('.ob').forEach(x=>x.checked=this.checked)"></th>{% endif %}<th>마켓</th><th>주문일</th><th>주문번호</th><th>상품 · 옵션</th><th>수량</th><th>금액</th><th>상태</th><th>송장</th></tr>
+      {% for o in orders %}<tr>
+        {% if m == 'naver' %}<td><input type="checkbox" class="ob" name="item" value="{{ o.item_no }}"></td>{% endif %}
+        <td><span class="ws-tag" style="background:{{ {'naver':'#dcfce7','st11':'#fee2e2','gmarket':'#dcfce7','auction':'#fee2e2'}[o.market] }}">{{ {'naver':'스마트스토어','st11':'11번가','gmarket':'G마켓','auction':'옥션'}[o.market] }}</span></td>
+        <td style="white-space:nowrap">{{ o.ordered_at[2:] }}</td><td style="font-family:monospace;font-size:12px">{{ o.order_no }}{% if o.item_no %}<div class="muted">{{ o.item_no }}</div>{% endif %}</td>
+        <td style="min-width:200px"><b>{{ o.product }}</b>{% if o.option %}<div class="muted" style="font-size:12px">{{ o.option }}</div>{% endif %}</td>
+        <td>{{ o.qty }}</td><td style="white-space:nowrap">{{ '{:,}'.format(o.amount) }}원</td>
+        <td><span class="ws-tag {{ 'red' if o.group == groups[0] else ('amber' if o.group == groups[1] else ('blue' if o.group == groups[2] else ('green' if o.group == groups[3] else ''))) }}">{{ o.group }}</span><div class="muted" style="font-size:11px">{{ o.status }}</div></td>
+        <td style="white-space:nowrap">{% if m == 'naver' and o.group in (groups[0], groups[1]) %}<select name="cour_{{ o.item_no }}" style="width:auto">{% for k, n in couriers %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select> <input name="trk_{{ o.item_no }}" placeholder="송장번호" style="width:120px">{% else %}{{ o.tracking }}{% endif %}</td></tr>{% endfor %}
+    </table></div>
+    {% if m == 'naver' %}<div class="ws-actions" style="margin:12px 0 0">
+      <button class="ws-btn" formaction="/mboard/naver/confirm" onclick="return confirm('체크한 주문을 스마트스토어에 [발주확인] 할까요?')">✔ 체크한 주문 발주확인</button>
+      <button class="ws-btn pri" formaction="/mboard/naver/dispatch" onclick="return confirm('체크한 주문을 송장번호로 [발송처리] 할까요? (스마트스토어에 바로 반영)')">🚚 체크한 주문 발송처리</button></div>
+      <p class="d">발주확인·발송처리는 누를 때만 스마트스토어에 보내요. 스마트스토어는 사장님 키로 아직 처음이라, 처음엔 1건으로 확인해 주세요.</p>{% endif %}
+    {% else %}<p class="muted">{% if m in ('gmarket', 'auction') %}ESM+ → 주문관리 → 엑셀 다운로드 → 아래 [주문 엑셀 올리기]{% elif m %}[🔄 지금 불러오기]를 눌러 주세요 (키는 ⚙️ 설정){% else %}아직 불러온 주문이 없어요. 스마트스토어·11번가는 [🔄 불러오기], G마켓·옥션은 엑셀 올리기.{% endif %}</p>{% endif %}
+  </form>
+  {% endif %}
+
+  <div class="ws-grid">
+    <details class="ws-card" id="esm" {{ 'open' if m in ('gmarket', 'auction') }}><summary style="cursor:pointer;font-weight:800;font-size:18px">⬆ G마켓 · 옥션 주문 엑셀 올리기</summary>
+      <ol style="line-height:1.8;font-size:14px"><li><a href="https://www.esmplus.com/" target="_blank" rel="noopener" data-noframe="1">ESM PLUS ↗</a> 로그인 → 주문관리(신규주문·발송관리 등) → <b>엑셀 다운로드</b></li>
+        <li>받은 파일(.xlsx 또는 .csv)을 아래에 올리기 — 사이트 칸으로 G마켓/옥션을 자동 구분</li><li>예전 .xls 파일은 엑셀에서 .xlsx로 저장 후 올려 주세요</li></ol>
+      <form method="post" action="/mboard/upload" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="hidden" name="m" value="{{ m if m in ('gmarket', 'auction') else 'gmarket' }}"><input type="file" name="file" accept=".xlsx,.xlsm,.csv" required>
+        <button class="ws-btn sm pri">올리기</button></form>
+      <p class="d" style="margin-top:8px">ESM+는 개인 프로그램용 API가 없어서 실시간 자동은 안 돼요(셀링툴 업체만 연동). 고객 이름·주소·전화 칸은 읽지 않아요.</p></details>
+    <details class="ws-card" id="settings" {{ 'open' if tab == 'settings' }}><summary style="cursor:pointer;font-weight:800;font-size:18px">⚙️ 상황판 설정</summary>
+      <form method="post" action="/mboard/settings" style="display:grid;gap:10px;margin-top:10px">
+        <div><label>불러올 기간 (최근 몇 시간 · 최대 24)</label><input name="hours" value="{{ cfg.hours }}" style="width:90px"></div>
+        <div><label>자동 새로고침 (이 화면이 열려 있을 때)</label><select name="auto" style="width:auto">{% for v, n in [(0,'끄기'),(3,'3분'),(5,'5분'),(10,'10분'),(30,'30분')] %}<option value="{{ v }}" {{ 'selected' if cfg.auto == v }}>{{ n }}</option>{% endfor %}</select></div>
+        <div><label>11번가 새 주문(결제완료) 조회 주소 <span class="ws-tag amber">실키 첫 확인 전</span></label><input name="st11_path" value="{{ cfg.st11_path }}" style="width:100%"></div>
+        <button class="ws-btn sm pri" style="width:max-content">저장</button></form></details>
+  </div>
+</main></div>
+<script>
+(function () {
+  const auto = {{ cfg.auto|int }}, s0 = {{ stamp|tojson }};
+  if (auto) setInterval(async () => { if (document.activeElement.matches('input,select,textarea') || document.querySelector('.ob:checked')) return;
+    try { const fd = new FormData(); fd.append('m', {{ (m if m in ('naver', 'st11') else '')|tojson }}); fd.append('ajax', '1');
+      await fetch('/mboard/sync', { method: 'POST', body: fd }); location.reload(); } catch (e) {} }, auto * 60000);
+  setInterval(async () => { try { const j = await (await fetch('/api/mboard/stamp')).json(); if (j.stamp && j.stamp !== s0 && !document.activeElement.matches('input,select,textarea') && !document.querySelector('.ob:checked')) location.reload(); } catch (e) {} }, 20000);
+})();
+</script>
+{% endblock %}

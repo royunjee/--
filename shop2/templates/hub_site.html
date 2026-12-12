@@ -1,0 +1,104 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card">
+ <div class="hub-tabs"><a href="/hub/china" class="{{ 'active' if site=='china' else '' }}">🇨🇳 차이나꾹</a><a href="/hub/speed" class="{{ 'active' if site=='speed' else '' }}">🚚 아이엠스피드</a><a href="/hub/coupang" class="{{ 'active' if site=='coupang' else '' }}">🛒 쿠팡</a></div>
+ <h2 style="margin-top:17px">{{ site_name }} 통합 상황실</h2>
+ {% if msg %}<div class="hub-note" role="status">{{ msg }}</div>{% endif %}
+ {% if site == 'coupang' %}<div class="hub-note" style="margin-top:12px"><b>사용법:</b> 각 기능에서 <b>프로그램 열기</b>와 <b>쿠팡 WING 열기</b>를 따로 선택할 수 있어요. 쿠팡 개별 주소를 확인할 수 없는 기능은 WING 홈으로 연결돼요. <b>✳ ChatGPT에 수정 요청</b>은 요청 내용을 복사하고 ChatGPT를 열어주는 기능이며 이 프로그램을 자동 수정하지는 않아요.</div>{% endif %}
+<div style="margin:8px 0"><a class="btn gray" href="/shipments">📦 대량발주 · 배송수량 · 취소 상태 현황판</a></div>
+ {% if site == 'china' %}
+ <div style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap">
+  <a class="btn" href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer" data-noframe="1">⚡ 신청내역 바로 열기 ↗</a>
+  <button class="btn gray" type="button" onclick="openInside('https://chinaggook.domeggook.com/home/leaving/list.php?s=32')">🪟 상황실 내부 창 열기</button>
+  <a class="btn gray" href="https://chinaggook.domeggook.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">차이나꾹 홈 ↗</a>
+ </div>
+ <p class="muted">같은 브라우저 프로필의 로그인 상태를 재사용해요. 내부 창은 사이트 정책에 따라 로그인/표시가 제한될 수 있어요.</p>
+ {% elif site == 'coupang' %}<div style="margin:12px 0"><a class="btn" href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">⚡ 쿠팡 WING 바로 열기 ↗</a></div>{% endif %}
+ <p class="muted">위에는 자주 쓰는 기능, 아래에는 빠짐없는 전체 기능. URL 입력 없이 목록에서 고르고 바로 사용할 수 있어요.</p>
+</div>
+{% if site == 'china' %}
+<div class="card" id="china-orders">
+ <div style="display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap">
+  <div><h2 style="margin:0">📊 차이나꾹 주문·배송 상황판</h2><p class="muted" style="margin:6px 0">견적 → 결제 → 입고 → 중국 배송 → 출고. 사이트에서 확인한 정보만 표시합니다.</p></div>
+  <div style="display:flex;gap:7px;flex-wrap:wrap">
+   <button type="button" class="btn" onclick="openInside('https://chinaggook.domeggook.com/home/leaving/list.php?s=32')">🪟 아래에 신청리스트 열기</button>
+   <a class="btn gray" href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 새 창</a>
+  </div>
+ </div>
+ {% if snapshot and snapshot.get('updated') %}
+ <p class="muted">마지막 갱신: <b>{{ snapshot.updated }}</b> (실시간 연결 아님 · 사이트에서 '현황 쇼핑몰로 보내기' 버튼을 누르면 갱신)</p>
+ <div class="order-status-grid">
+ {% for grp, keys in [ ('견적관리',['견적대기','견적제출보류','수입대행불가','신청취소']), ('결제관리',['수입대행결제대기','박스통관결제대기','결제완료']), ('입고관리',['미완료신청건','입고대기','중국내배송중','입고완료(견적대기)']), ('출고관리',['물류비결제대기','물류비결제완료','출고완료']) ] %}
+  <div class="order-status-block"><strong>{{ grp }}</strong>{% for k in keys %}<div class="order-count"><span>{{ k }}</span><b>{{ snapshot.get('counts',{}).get(k, '—') }}</b></div>{% endfor %}</div>
+ {% endfor %}
+ </div>
+ {% if snapshot.get('orders') %}
+ <h3>확인된 신청번호</h3><div style="overflow:auto"><table><thead><tr><th>신청번호</th><th>마지막 확인 상태</th><th>다음 작업</th></tr></thead><tbody>
+ {% for order in snapshot.orders %}<tr><td>{{ order.number }}</td><td>{{ order.status }}</td><td><a href="https://chinaggook.domeggook.com/home/leaving/list.php?s=32" target="_blank" rel="noopener noreferrer" data-noframe="1">원본에서 확인 ↗</a></td></tr>{% endfor %}
+ </tbody></table></div>{% endif %}
+ {% else %}
+ <div class="hub-note">아직 연동된 현황이 없어요. 차이나꾹 신청리스트를 새 창에서 열고, 크롬 확장의 <b>📊 현황 쇼핑몰로 보내기</b>를 누르면 이곳에 표시됩니다.</div>
+ {% endif %}
+ <div class="hub-grid" style="margin-top:15px">
+  <a class="hub-tile" href="/chinaggook">🔍 상품·상품번호 검색</a>
+  <a class="hub-tile" href="/keywords">📈 키워드 분석</a>
+  <a class="hub-tile" href="/studio">🎨 상세페이지 제작·쿠팡 등록 준비</a>
+  <a class="hub-tile" href="/buy">🛒 구매·발주 기록</a>
+ </div>
+ <p class="muted" style="margin-top:12px">구매·결제는 차이나꾹 원본 사이트에서 진행하며 주문 정보가 자동으로 쿠팡에 등록되지는 않습니다. 상품은 별도로 '➕ 쇼핑몰로'를 눌러 가져올 수 있어요.</p>
+</div>
+<style>.order-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.order-status-block{padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}.order-status-block>strong{display:block;margin-bottom:8px}.order-count{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:13px;border-top:1px solid #e2e8f0}.order-count b{color:#e11d48}@media(max-width:800px){.order-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+{% endif %}
+<div class="card"><h2>⭐ 자주 쓰는 기능</h2>
+ <div class="hub-grid">
+ {% for n in chosen %}{% set entry=catalog[n] %}
+ <div class="hub-tile"><span class="muted">{{ '🧩 프로그램 연결' if entry[2]=='프로그램 기능' else '🌐 원본 사이트 진입점' }}</span><strong>{{ entry[0] }}</strong>
+ <div class="hub-actions">{% if entry[1].startswith('http') %}<button class="btn" type="button" onclick="openInside('{{ entry[1] }}')">내부 창</button><a class="btn gray" href="{{ entry[1] }}" target="_blank" rel="noopener noreferrer" data-noframe="1">새 창</a>{% else %}<a class="btn" href="{{ entry[1] }}">원클릭 열기</a>{% endif %}
+ {% if site == 'coupang' %}<a class="btn gray" href="{{ wing_urls.get(n|string, 'https://wing.coupang.com/') }}" target="_blank" rel="noopener noreferrer">🛒 쿠팡 WING 열기 ↗</a><button class="btn gray" type="button" onclick="askGptForHub({{ entry[0]|tojson }}, {{ entry[1]|tojson }})">✳ ChatGPT 수정 요청</button>{% endif %}
+ <form action="/hub/{{ site }}/toggle" method="post"><input type="hidden" name="feature" value="{{ n }}"><input type="hidden" name="action" value="remove"><button type="submit" class="btn gray" title="즐겨찾기에서만 제거">★</button></form></div></div>
+ {% else %}<p class="muted">상단에 고정한 기능이 없어요. 아래 전체 기능에서 ★을 눌러 추가해 주세요.</p>{% endfor %}
+ </div>
+</div>
+<div class="card" id="all-functions"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">＋ 전체 기능 · 추가기능</h2><span class="muted">{{ catalog|length }}개 메뉴</span></div>
+ <p class="muted">모든 기능은 아래에서 직접 실행할 수 있어요. ★ 추가를 누르면 위쪽에 고정돼요. 주소 입력은 필요 없어요.</p>
+ <input id="feature-search" type="search" placeholder="기능 검색: 가격, 배송, 위너, 상세페이지…" aria-label="기능 검색" oninput="filterHubFeatures()" style="max-width:480px;margin-bottom:14px">
+ <div class="hub-grid" id="hub-all-items">
+ {% for entry in catalog %}
+ <div class="hub-tile hub-feature" data-search="{{ entry[0]|lower }} {{ entry[2]|lower }}">
+ <span class="muted">{{ '🧩 프로그램 기능' if entry[2]=='프로그램 기능' else '🌐 원본 사이트 진입점' }}</span><strong>{{ entry[0] }}</strong>
+ <div class="hub-actions">
+ {% if entry[1].startswith('http') %}<button class="btn" type="button" onclick="openInside('{{ entry[1] }}')">내부 창</button><a class="btn gray" href="{{ entry[1] }}" target="_blank" rel="noopener noreferrer" data-noframe="1">새 창</a>
+ {% else %}<a class="btn" href="{{ entry[1] }}">원클릭 열기</a>{% endif %}
+ {% if site == 'coupang' %}
+ <a class="btn gray" href="{{ wing_urls.get(loop.index0|string, 'https://wing.coupang.com/') }}" target="_blank" rel="noopener noreferrer">🛒 WING 열기 ↗</a>
+ <button class="btn gray" type="button" onclick="askGptForHub({{ entry[0]|tojson }}, {{ entry[1]|tojson }})">✳ GPT 수정</button>
+ {% endif %}
+ <form action="/hub/{{ site }}/toggle" method="post"><input type="hidden" name="feature" value="{{ loop.index0 }}"><input type="hidden" name="action" value="{{ 'remove' if loop.index0 in chosen else 'add' }}"><button type="submit" class="btn gray" title="상단 핵심 기능에 추가하거나 제거">{{ '★ 고정됨' if loop.index0 in chosen else '☆ 추가' }}</button></form>
+ </div>
+ {% if site == 'coupang' %}
+ <details class="wing-edit"><summary>⚙ 이 기능의 쿠팡 주소 확인·변경</summary>
+ <form method="post" action="/hub/coupang/wing-url" class="wing-url-form"><input type="hidden" name="feature" value="{{ loop.index0 }}">
+ <input type="url" name="wing_url" aria-label="{{ entry[0] }}의 쿠팡 WING 주소" value="{{ wing_urls.get(loop.index0|string, '') }}" placeholder="https://wing.coupang.com/…" style="flex:1;min-width:180px" pattern="https://wing\.coupang\.com/.*">
+ <button type="submit" class="btn gray">저장</button></form>
+ <small class="muted">빈칸으로 저장하면 WING 홈을 사용해요. 로그인 후 확인한 실제 개별 메뉴 주소만 입력해 주세요.</small></details>
+ {% endif %}
+ </div>
+ {% endfor %}
+ </div><p id="hub-no-results" class="muted" style="display:none">일치하는 기능이 없어요.</p>
+</div>
+<div class="card hub-note">🟠 <b>실행 방식 안내:</b> '프로그램 기능'은 기존 v69의 기능 화면으로 바로 이동해요. '원본 사이트 진입점'은 해당 사이트를 여는 기능이며 신청·결제·데이터 자동 동기화를 보장하지 않아요. 일부 사이트는 내부 창 표시를 차단하므로 '새 창'을 사용하세요.</div>
+<div class="card" id="site-panel" style="display:none"><div style="display:flex;align-items:center;justify-content:space-between"><h2>🪟 사이트 내부 창</h2><button class="btn gray" type="button" onclick="document.getElementById('site-panel').style.display='none'">닫기</button></div>
+<p class="muted">보안 설정으로 내부 창이 빈 화면이면 새 창으로 열어 주세요.</p>
+<iframe id="site-frame" style="width:100%;height:66vh;border:1px solid #cbd5e1;border-radius:9px" title="외부 사이트"></iframe>
+<a id="site-external" class="btn gray" target="_blank" rel="noopener noreferrer" data-noframe="1" style="margin-top:8px">새 창에서 계속하기</a></div>
+<style>.wing-edit{border-top:1px solid #e2e8f0;margin-top:12px;padding-top:10px}.wing-edit summary{cursor:pointer;font-size:12px;color:#475569}.wing-url-form{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0 4px}.hub-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}.hub-actions form{margin:0}.hub-actions .btn{font-size:13px;padding:8px 11px}.hub-tile{min-height:0}.hub-feature{transition:opacity .1s}</style>
+<script>
+async function askGptForHub(feature, route){
+ const prompt=`내 로컬 쇼핑몰 v95 쿠팡 상황실의 '${feature}' (${route}) 기능을 고쳐줘. 기존 레이아웃과 다른 기능은 건드리지 말고, 해당 기능을 더 쉽게 사용할 수 있게 하고 실제 동작과 WING 메뉴 연결을 검증해 줘. 프로그램 ZIP을 첨부하면 해당 파일을 수정해 줘.`;
+ try { await navigator.clipboard.writeText(prompt); alert('수정 요청 내용을 복사했어요. ChatGPT가 열리면 붙여넣고 쇼핑몰 ZIP을 첨부해 주세요.'); }
+ catch(e) { window.prompt('수정 요청을 복사해 주세요', prompt); }
+ window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer');
+}
+function openInside(url){const panel=document.getElementById('site-panel');document.getElementById('site-frame').src=url;document.getElementById('site-external').href=url;panel.style.display='block';panel.scrollIntoView({behavior:'smooth'});}
+function filterHubFeatures(){let q=document.getElementById('feature-search').value.trim().toLowerCase();let count=0;document.querySelectorAll('.hub-feature').forEach(el=>{let visible=el.dataset.search.includes(q);el.style.display=visible?'':'none';if(visible)count++});document.getElementById('hub-no-results').style.display=count?'none':'block';}
+</script>
+{% endblock %}

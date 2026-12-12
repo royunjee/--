@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Today</div>
+  <div class="ws-title">오늘 할 일</div>
+  <p class="ws-sub">여러 화면에 흩어진 할 일을 모았어요. 누르면 그 화면으로 바로 가요. (상품 {{ n_prod }}개 · 로켓그로스 입고 건 {{ n_rk }}개 기준)</p>
+  {% if todo %}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:18px">
+    {% for t in todo %}<a href="{{ t.url }}" {% if t.url.startswith('http') %}target="_blank" rel="noopener" data-noframe="1"{% endif %} class="ws-card" style="margin:0;text-decoration:none;color:inherit;display:block;border-left:5px solid {{ {'red':'#dc2626','amber':'#f59e0b','blue':'#3b82f6','green':'#16a34a'}[t.level] }}">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">{{ t.icon }} {{ t.title }}</b><span class="ws-tag {{ t.level }}" style="font-size:16px">{{ t.n }}</span></div>
+      <div class="d" style="margin:6px 0 0">{{ t.hint }} →</div></a>{% endfor %}</div>
+  {% else %}<div class="ws-card"><h3>🎉 지금 밀린 일이 없어요</h3><p class="d">새 상품은 🇨🇳 차이나꾹 → 🧩 상품 작업실에서 시작하세요.</p></div>{% endif %}
+  <div class="ws-grid">
+    <div class="ws-card"><h3>🔗 자주 가는 사이트</h3>{% for n, u in links %}<a class="ws-link" href="{{ u }}" target="_blank" rel="noopener" data-noframe="1">{{ n }} ↗</a>{% endfor %}</div>
+    <div class="ws-card"><h3>🧭 하루 순서 (추천)</h3><ol style="margin:0;padding-left:20px;line-height:1.9">
+      <li>🔔 재주문 · 💳 결제 대기 먼저</li><li>📦 도착한 물건 검수 → 🏷 라벨 → 포장 → WING 입고 신청</li>
+      <li>🏆 위너 확인 · 주문 처리</li><li>🇨🇳 새 상품 찾기 → 📸 자동 캡처 → 🛠 상세 → 🚀 등록</li><li>🗺 판로 한 곳씩 넓히기</li></ol></div>
+  </div>
+</main></div>
+{% endblock %}

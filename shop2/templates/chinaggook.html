@@ -1,0 +1,179 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #e11d48"><h2>🇨🇳 차이나꾹 연결 <span class="muted">(1688 구매대행 · 무료 · 공식 API 없음 → 화면 글자로 가져옴)</span></h2>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+    <a class="tile" href="{{ base }}/"><span>🇨🇳</span>차이나꾹 열기</a>
+    <a class="tile" href="/coupang"><span>🔌</span>쿠팡 연결 (정보 쓰기)</a>
+    <a class="tile" href="{{ wing }}/" target="_blank"><span>🛒</span>쿠팡 WING</a>
+    <a class="tile" href="/content"><span>📦</span>콘텐츠 등록 관리실</a>
+  </div>
+  <form method="get" action="/chinaggook/search" data-cg style="display:flex;gap:8px;align-items:end;margin-top:14px;background:#fff1f2;padding:12px;border-radius:12px">
+    <div style="flex:1"><label>🔎 검색어 찾기 <span class="muted">(차이나꾹 검색 결과가 오른쪽 창에 열려요)</span></label><input name="kw" value="{{ kw }}" placeholder="예: 요가복 세트"></div>
+    <button class="btn" style="background:#e11d48">🔎 검색어 찾기</button>
+    
+  </form>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+    <span class="muted" style="font-size:13px">운동복 바로가기:</span>{% for k in quick %}<a class="chip" href="/chinaggook?kw={{ k|urlencode }}#cg-search-results">{{ k }}</a>{% endfor %}
+    {% if recent %}<span class="muted" style="font-size:13px;margin-left:8px">최근:</span>{% for k in recent[:8] %}<a class="chip" style="background:#f1f5f9" href="/chinaggook?kw={{ k|urlencode }}#cg-search-results">{{ k }}</a>{% endfor %}{% endif %}
+  </div>
+  <form method="post" action="/open_mode" style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:13px">
+    <input type="hidden" name="back" value="/chinaggook"><span class="muted">차이나꾹 열 때 기본:</span>
+    <select name="cg" onchange="this.form.submit()" style="width:auto;padding:3px 6px;font-size:13px"><option value="half" {{ 'selected' if om.cg == 'half' }}>◧ 화면 반쪽 창 (기본)</option><option value="same" {{ 'selected' if om.cg == 'same' }}>▭ 이 창에서</option><option value="new" {{ 'selected' if om.cg == 'new' }}>⧉ 다른 창으로</option></select>
+    <span class="muted">· 반쪽 창 = 왼쪽은 이 쇼핑몰, 오른쪽은 차이나꾹 (나란히 보면서 [➕ 쇼핑몰로])</span></form>
+  {% if search_url %}
+  <div class="card" id="cg-search-results" style="border:2px solid #fda4af;margin-top:12px;background:#fff">
+    <h3>🔎 '{{ kw }}' 검색 결과 — 쇼핑몰 아래 넓은 창</h3>
+    <p><a class="btn" href="{{ search_url }}" target="_blank" rel="noopener">↗ 검색 결과를 새 창에서 열기</a> <span class="muted">차이나꾹이 내부 표시를 제한하면 새 창을 이용하세요. 로그인된 브라우저에서 열립니다.</span></p>
+    <iframe src="{{ search_url }}" title="차이나꾹 키워드 검색" style="width:100%;height:85vh;min-height:720px;border:1px solid #e5e7eb;border-radius:12px" loading="lazy"></iframe>
+  </div>
+  {% endif %}
+  <div class="card" style="border:1px solid #93c5fd;background:#eff6ff;margin-top:12px">
+ <b>📸 새로운 방법: 캡처해서 상품 가져오기</b><p>차이나꾹 원본에서 <b>개별 상품 상세</b>를 열고 <b>📸 캡처해서 가져오기</b>를 누르세요. 보이는 화면 PNG와 페이지에서 읽을 수 있는 상품명·가격·사진 주소를 쇼핑몰 상품에 함께 저장합니다.</p>
+ <p class="muted">크롬 확장 프로그램이 필요합니다. 가격·옵션이 안 보이면 해당 영역을 펼친 후 버튼을 누르세요. 캡처만으로 확인되지 않은 정보는 만들어내지 않고 ‘확인 필요’로 남습니다. 구매·주문 화면은 캡처하지 않습니다.</p>
+ <a class="btn" href="{{ base }}/" target="_blank" rel="noopener">차이나꾹에서 상품 찾기 ↗</a>
+</div>
+<p class="muted" style="margin:8px 0 0">검색 결과 화면에서 오른쪽 아래 빨간 <b>[➕ 쇼핑몰로]</b>를 누르면 보이는 상품들이 <b>사진·상품번호와 함께</b> 아래 목록에 한꺼번에 저장돼요 → 🧩 작업대에서 체크해서 대량 등록.</p>
+  <form method="get" action="/chinaggook" id="cg-product-lookup" style="display:flex;gap:8px;align-items:end;margin-top:16px;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px"><label>상품번호 또는 복사한 차이나꾹·1688 주소</label><input id="cg-code-input" name="code" value="{{ code }}" placeholder="상품번호나 상품 링크를 붙여넣으세요" autocomplete="off"></div>
+    <button class="btn" style="background:#e11d48" type="submit">① 상품 화면 확인</button>
+    <button class="btn" style="background:#15803d" type="button" onclick="cgSaveTopCode()">② 상품번호·주소 쇼핑몰 저장</button>
+    <button class="btn gray" type="button" onclick="cgPasteCode()">📋 주소 붙여넣기</button>
+  </form>
+  <div id="cg-code-save-status" role="status" aria-live="polite" style="margin-top:9px;font-weight:600;color:#166534"></div>
+  <p class="muted" style="margin:6px 0 0">먼저 <b>① 상품번호 확인</b> → 원본에서 상품 정보 복사 → 아래 <b>③ 정보 붙여넣기</b> → 저장된 상품에서 <b>④ 상세페이지 제작</b> 순서예요. ②는 정보가 없는 임시 상품을 만들 때만 사용하세요.</p>
+</div>
+{% if preview_url %}
+<div class="card" id="cg-preview" style="border:2px solid #fda4af;padding:15px">
+  <div class="warn">상품번호를 인식했어요. 이 창에서 상품을 확인한 뒤 상품명·가격·사진을 복사해 아래 ③에 붙여넣으세요. <b>번호만 저장하면 실제 상품 정보는 아직 없어요.</b></div>
+  <h2>🪟 상품 확인 큰 창 <span class="muted">상품번호 {{ code }}</span></h2>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    {% if selected %}<a class="btn" style="background:#16a34a" href="/product/{{ selected.id }}">✅ 쇼핑몰 상품 관리로</a>
+    <a class="btn" style="background:#2563eb" href="/product/{{ selected.id }}#product-price-check">💲 쿠팡 시세·추천가격</a>
+    <a class="btn" style="background:#7c3aed" href="/product/{{ selected.id }}#detail-work">🎨 상세페이지 제작</a>
+    <a class="btn" style="background:#f97316" href="/product/{{ selected.id }}#coupang-register">🚀 쿠팡 등록 준비</a>{% endif %}
+    <a class="btn" style="background:#e11d48" href="{{ preview_url }}" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 차이나꾹 상품 새 창</a>
+    <a class="btn gray" href="{{ base }}/mob/product/view.php?id={{ code }}&ss=1688" target="_blank" rel="noopener noreferrer" data-noframe="1">모바일 상세 대체 주소</a>
+    <a class="btn gray" href="https://detail.1688.com/offer/{{ code }}.html" target="_blank" rel="noopener noreferrer" data-noframe="1">1688 원본</a>
+    <a class="btn gray" href="#cg-import-paste">↓ 복사한 상품정보 붙여넣기</a>
+  </p>
+  <div style="border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#f8fafc">
+    <iframe id="cg-product-frame" src="{{ preview_url }}" title="차이나꾹 상품 미리보기" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:min(82vh,900px);min-height:650px;border:0;background:white"></iframe>
+    <div style="padding:10px 12px;font-size:13px;color:#475569">사이트의 보안 설정이나 로그인 때문에 화면이 비어 있거나 차단될 수 있어요. 그땐 위의 <b>차이나꾹 상품 새 창</b>을 눌러 상품을 클릭하고, 상품 정보를 복사해 아래에 붙여넣으세요. 로그인 상태는 사용 중인 브라우저에서 유지됩니다.</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" id="cg-import-paste" style="border:2px solid #86efac;scroll-margin-top:14px">
+  <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">③ 상품번호·주소 붙여넣기 · 자동 저장</h2><a class="btn gray" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">✳️ ChatGPT 열기 ↗</a></div>
+  <p class="muted">상품번호 또는 차이나꾹 상품 상세주소를 붙여넣으면 <b>상품번호와 출처 주소 저장</b>, 상품명·가격까지 붙여넣으면 <b>상품정보 저장</b>을 진행합니다. 실제 상품 정보는 원본 화면 또는 확장 프로그램으로 가져와야 합니다. 붙여넣으면 자동 저장을 시도하고 결과를 아래에 표시합니다. 쿠팡 판매가격은 중국 매입정보를 대신하지 않습니다.</p>
+  <form id="cg-auto-paste-form" method="post" action="/chinaggook/paste" style="background:#f8fafc;border-radius:12px;padding:16px;max-width:900px">
+    <label for="cg-product-text">상품번호 / 상품 상세주소 / 복사한 상품정보</label>
+    <textarea id="cg-product-text" name="text" rows="8" placeholder="예: 961630498432 또는 https://chinaggook.domeggook.com/home/product/view.php?id=961630498432" required></textarea>
+    <input type="hidden" name="url" value="{{ preview_url }}">
+    <div style="margin-top:8px;color:#475569;font-size:13px">원본 복사 형식이 다르면 <b>상품코드: 922817204711 / 상품명: 요가복 / 가격: 12,879원</b>처럼 줄별로 정리해서 붙여넣어도 됩니다.</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">
+      <button type="button" class="btn gray" onclick="cgPasteProductText()">📋 클립보드에서 붙여넣고 저장</button>
+      <button type="submit" class="btn" style="background:#e11d48">💾 직접 입력한 정보 저장</button>
+    </div>
+    <div style="margin-top:9px"><a class="btn gray" href="/chinaggook#cg-import-paste">↻ 저장된 상품 목록 새로고침</a></div>
+    <div id="cg-save-status" role="status" aria-live="polite" style="margin-top:10px;font-weight:600"></div>
+    <div id="cg-save-result" style="display:none;background:#dcfce7;border:1px solid #86efac;border-radius:9px;padding:12px;margin-top:9px"><b>상품정보 저장 성공</b><br><a href="#">저장된 상품 열기 · 상세페이지 제작 →</a></div>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">추가 설정 (카테고리 · 사진 주소)</summary>
+      <div class="grid2" style="margin-top:12px"><div><label>카테고리 (비우면 자동)</label><select name="category"><option value="">자동</option>{% for k in cats %}<option>{{ k }}</option>{% endfor %}</select></div>
+      <div><label>사진 주소 (선택)</label><input name="images" placeholder="https://…jpg"></div></div>
+    </details>
+  </form>
+  <details style="margin-top:12px"><summary style="cursor:pointer;color:#475569">다른 가져오기 방법: 크롬 확장 프로그램 이용하기</summary>
+    <div style="background:#fff1f2;border-radius:10px;padding:14px;margin-top:8px">
+      <p>차이나꾹 상품 화면에서 크롬 확장 프로그램 '쇼핑몰 도우미'의 [➕ 쇼핑몰로]를 누르면 상품정보를 보낼 수 있습니다.</p>
+      <p class="muted">확장 프로그램이 설치·연결되어 있어야 합니다. 자동 수집이 불가능하면 위 붙여넣기 방법을 사용하세요.</p>
+    </div>
+  </details>
+</div>
+
+<div class="card"><h2>📋 차이나꾹에서 가져온 상품 ({{ rows|length }}개)</h2>
+  {% if rows %}<table><tr><th>사진</th><th>SKU</th><th>상품</th><th>상품코드</th><th>매입가</th><th>판매가</th><th>상세</th><th>상태</th><th></th></tr>
+  {% for p in rows %}{% set cg = p.cg_info or {} %}<tr>
+    <td style="width:76px">{% if p.images %}<a href="/product/{{ p.id }}"><img src="{{ p.images[0] }}" referrerpolicy="no-referrer" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px;background:#f1f5f9" onerror="this.style.visibility='hidden'"></a>{% else %}<div style="width:68px;height:68px;border-radius:8px;background:#f1f5f9"></div>{% endif %}</td>
+    <td>{{ p.sku }}</td><td><a href="/product/{{ p.id }}">{{ p.keyword }}</a><div class="muted">{{ p.source_title[:40] }}</div>
+      {% if cg.risk and not cg.risk_ok %}<span class="bad">⚠️ 브랜드 모방 위험</span>{% endif %}</td>
+    <td><b style="font-family:monospace;font-size:14px">{{ p.cg_code }}</b><div><a href="{{ cg.url }}" class="muted" style="font-size:12px">차이나꾹 ↗</a></div></td><td>{{ p.cost_cny }}元{% if cg.est %} <span class="muted">(추정)</span>{% endif %}</td><td>{{ p.sell_price|won }}</td>
+    <td>{{ p.detail_status or '-' }}</td><td>{{ p.status }}</td>
+    <td><a class="btn gray" style="padding:5px 9px;font-size:13px" href="/product/{{ p.id }}">상품 관리 →</a></td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">아직 없어요. 위 ① 또는 ②로 가져오세요.</p>{% endif %}
+  <p class="muted">다음 순서: 상품 화면 → [🛠 자동 제작] (상세페이지 3종 + 검수) → 💲 가격 제안에서 고르기 → [🚀 쿠팡 등록] (임시저장). 같은 상품코드를 다시 가져오면 새로 만들지 않고 고쳐요.</p>
+</div>
+<style>.tile{display:flex;flex-direction:column;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;text-decoration:none;color:#1e293b;font-weight:700}
+.tile span{font-size:28px}.chip{display:inline-block;background:#ffe4e6;color:#9f1239;border-radius:999px;padding:3px 10px;font-size:13px;text-decoration:none;font-weight:600}.chip:hover{background:#e11d48;color:#fff}.tile:hover{border-color:#e11d48}</style>
+<details style="margin:16px 0" id="other-tools"><summary style="cursor:pointer;padding:12px;background:#f1f5f9;border-radius:9px;font-weight:700">＋ 다른 사이트·분석 도구 보기 (기본 숨김)</summary><div style="margin-top:10px">{% include '_tools.html' %}</div></details>
+<script>
+async function cgPasteCode(){
+  const input = document.getElementById('cg-code-input');
+  try {input.value = await navigator.clipboard.readText(); input.focus();}
+  catch(e) {input.focus(); alert('브라우저에서 자동 붙여넣기가 제한됐어요. Ctrl+V로 붙여넣으세요.');}
+}
+async function cgSaveTopCode(){
+ const input=document.getElementById('cg-code-input');
+ const status=document.getElementById('cg-code-save-status');
+ const raw=input.value.trim();
+ if (!raw) {status.textContent='상품번호나 주소를 먼저 입력해 주세요.';return;}
+ status.textContent='상품번호 확인·저장 중…';
+ const fd=new FormData();fd.append('text',raw);
+ try {
+  const r=await fetch('/chinaggook/paste-auto',{method:'POST',body:fd,headers:{'Accept':'application/json'}});
+  const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.message||'저장 실패');
+  status.innerHTML='✅ 상품번호 '+(j.code||'')+' 저장 확인 · <a href="'+j.open+'">상품 관리 바로가기</a> · <a href="/chinaggook#cg-import-paste">목록 다시 보기</a><br><small>사진·가격·옵션은 별도로 가져와야 해요.</small>';
+ }catch(e){status.textContent='⚠️ 저장 실패: '+e.message;}
+}
+let cgAutoSaveTimer = null;
+let cgSaving = false;
+let cgSavedText = '';
+async function cgSavePastedProduct(){
+  const form = document.getElementById('cg-auto-paste-form');
+  const textarea = document.getElementById('cg-product-text');
+  const status = document.getElementById('cg-save-status');
+  const text = textarea.value.trim();
+  if (!text || text === cgSavedText || cgSaving) return;
+  if (text.length < 9) { status.textContent = '상품번호(9~15자리) 또는 상품주소를 입력해 주세요.'; return; }
+  cgSaving = true;
+  status.textContent = '상품정보를 확인하고 저장 중…';
+  try {
+    const data = new FormData(form);
+    const res = await fetch('/chinaggook/paste-auto', {method:'POST',body:data,headers:{'Accept':'application/json'}});
+    const result = await res.json();
+    if (!res.ok || !result.ok) throw new Error(result.message || '저장 실패');
+    cgSavedText = text;
+    status.innerHTML = (result.pending ? '✅ 상품번호 저장됨: ' + (result.code || '') + '. 사진·가격은 별도 수집이 필요합니다. ' : '✅ 상품정보 저장 완료! ') + '<a href="' + result.open + '" style="color:#1d4ed8;text-decoration:underline">' + (result.pending ? '저장된 상품 보기 →' : '상품 편집·상세페이지 제작으로 이동 →') + '</a>'; 
+    const saved = document.getElementById('cg-save-result');
+    if (saved) { saved.style.display='block'; saved.querySelector('a').href=result.open; }
+    const list = document.getElementById('cg-imported-list');
+    if (list) list.style.opacity='0.65';
+  } catch(e) {
+    status.textContent = '⚠️ 저장되지 않았어요: ' + e.message + ' · 상품정보를 확인하고 다시 붙여넣으세요.';
+  } finally {cgSaving = false;}
+}
+async function cgPasteProductText(){
+  const input = document.getElementById('cg-product-text');
+  try {input.value = await navigator.clipboard.readText(); input.focus(); await cgSavePastedProduct();}
+  catch(e) {input.focus(); document.getElementById('cg-save-status').textContent='클립보드 읽기가 차단됐어요. Ctrl+V로 붙여넣으세요.';}
+}
+(function(){
+  const input = document.getElementById('cg-product-text');
+  if (!input) return;
+  input.addEventListener('input',()=>{clearTimeout(cgAutoSaveTimer); cgAutoSaveTimer=setTimeout(cgSavePastedProduct,650);});
+})();
+(function () { let s0 = null;
+  // 상품번호 조회 시 새로고침 후 미리보기 위치로 이동
+  if (new URLSearchParams(location.search).has('kw')) {setTimeout(() => document.getElementById('cg-search-results')?.scrollIntoView({behavior:'smooth',block:'start'}), 120);}
+  if (new URLSearchParams(location.search).has('code')) {
+    setTimeout(() => document.getElementById('cg-preview')?.scrollIntoView({behavior:'smooth',block:'start'}), 120);
+  }
+  setInterval(async () => { try { const j = await (await fetch('/api/products/stamp')).json();
+    if (s0 === null) { s0 = j.stamp; return; }
+    if (j.stamp !== s0 && !document.activeElement.matches('input,textarea,select') && !document.querySelector('.pk:checked')) location.reload(); } catch (e) {} }, 4000); })();
+
+(function(){
+  const form=document.getElementById('cg-auto-paste-form');
+  if (form) form.addEventListener('submit',function(e){e.preventDefault();cgSavePastedProduct();});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #e11d48"><h2>🛒 대량 구매 목록 <span class="muted">— 옵션별 수량 → 합계 → 차이나꾹·도매처에서 주문</span></h2>
+  <div class="kpi"><div>상품 <b>{{ rows|length }}</b></div><div>총 수량 <b>{{ tot.n }}개</b></div><div>합계 <b>{{ tot.cny }}元</b></div><div>원화 약 <b>{{ tot.krw|won }}</b></div><div>남은 주문 <b class="{{ 'bad' if tot.left else 'good' }}">{{ tot.left }}</b></div></div>
+  <div class="warn" style="margin-top:10px">구매·결제는 <b>차이나꾹(또는 도매처) 화면에서 사장님이 직접</b> 해요 (자동 결제 안 함). 각 줄의 <b>[🇨🇳 주문하러]</b> → 옵션·수량 넣고 대행신청 → 끝나면 <b>주문함 ✔</b> 체크. 크롬의 Claude에게 맡기려면 아래 <b>[🤖 Claude에게 주문 맡기기]</b>.
+    원화는 환율 {{ rate }}원 기준 제품값만이에요 (국제배송·대행수수료·관세 별도 → <a href="/calc">🧮 마진 계산</a>).</div>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+    <a class="btn gray" href="/buy/list.xlsx">📥 구매 목록 엑셀</a>
+    <a class="btn gray" href="/studio">🧩 작업대에서 더 담기</a>
+    <form method="post" action="/buy/clear_done" onsubmit="return confirm('주문함 체크한 상품을 목록에서 뺄까요?')"><button class="btn gray">✔ 주문 끝난 것 빼기</button></form></div>
+</div>
+<form method="post" action="/buy/save" class="card">
+  {% if rows %}<table><tr><th>사진</th><th>상품번호 · 상품</th><th>옵션별 수량</th><th>단가</th><th>합계</th><th>주문</th></tr>
+  {% for r in rows %}<tr style="{{ 'background:#f0fdf4' if r.done else '' }}">
+    <td style="width:76px">{% if r.thumb %}<img src="{{ r.thumb }}" referrerpolicy="no-referrer" loading="lazy" style="width:68px;height:68px;object-fit:cover;border-radius:8px" onerror="this.style.visibility='hidden'">{% endif %}</td>
+    <td>{% if r.cg_code %}<b style="font-family:monospace">{{ r.cg_code }}</b><br>{% endif %}<a href="/product/{{ r.id }}">{{ (r.coupang_name or r.keyword)[:34] }}</a>
+      <div class="muted">{{ r.sku }} · {{ '🚀 로켓그로스' if r.sell_type == '로켓그로스' else '📦 일반' }}</div></td>
+    <td><div style="display:flex;flex-wrap:wrap;gap:4px">{% for o in r.opts %}<label style="display:inline-flex;align-items:center;gap:3px;background:#f8fafc;border-radius:6px;padding:2px 6px;font-weight:400;font-size:13px">{{ o }}
+      <input name="q_{{ r.id }}_{{ loop.index0 }}" type="number" min="0" value="{{ r.qty[o] }}" style="width:58px;padding:3px"></label>{% endfor %}</div></td>
+    <td>{{ r.cny }}元<div class="muted">{{ r.unit|won }}</div></td>
+    <td><b>{{ r.n }}개</b><div>{{ r.sub_cny }}元</div><div class="muted">{{ r.sub|won }}</div></td>
+    <td style="white-space:nowrap">{% if r.buy %}<a class="btn" style="background:#e11d48;padding:5px 10px;font-size:13px" href="{{ r.buy }}">🇨🇳 주문하러</a> <a href="{{ r.buy }}" data-newwin="1" class="muted" title="다른 창">⧉</a>{% else %}<span class="muted">주소 없음</span>{% endif %}
+      {% if r.buy and not r.done %}<div><button type="button" class="btn gray sd-claude-one" style="padding:3px 8px;font-size:12px;margin-top:4px" data-line="{{ loop.index }}">🤖 Claude 부탁문</button></div>{% endif %}
+      <textarea class="sd-claude-line" data-done="{{ 1 if r.done else 0 }}" style="display:none">{{ (r.coupang_name or r.keyword)[:40] }}{% if r.cg_code %} · 차이나꾹 상품번호 {{ r.cg_code }}{% endif %}
+   - 주소: {{ r.buy }}
+   - 옵션별 수량: {% for o in r.opts %}{% if r.qty[o] %}{{ o }} {{ r.qty[o] }}개{{ ', ' if not loop.last }}{% endif %}{% endfor %} (합계 {{ r.n }}개)
+   - 참고 단가: {{ r.cny }}元{% if not r.cny %} (프로그램에 가격이 없어요 → 차이나꾹 화면 가격을 알려 줘){% endif %}</textarea>
+      <div><label style="font-weight:400"><input type="checkbox" name="done_{{ r.id }}" style="width:auto" {{ 'checked' if r.done }}> 주문함 ✔</label></div>
+      <button class="btn gray" style="padding:2px 8px;font-size:12px" name="remove" value="{{ r.id }}">빼기</button></td></tr>{% endfor %}</table>
+  <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn dark">💾 수량 · 주문 체크 저장</button>
+    <button type="button" class="btn" style="background:#7c3aed" id="sd-claude-all">🤖 Claude에게 주문 맡기기 (부탁문 복사)</button>
+    <span class="muted">→ 크롬의 Claude(또는 이 채팅)에 붙여 넣으면 Claude가 차이나꾹에서 대행신청 직전까지 해요. <b>결제는 사장님 확인 후</b>.</span></div>
+<script>
+(function(){
+  var HEAD = '차이나꾹(chinaggook.domeggook.com)에서 아래 상품들을 대행신청 화면까지 진행해 줘.\n'
+    + '- 내 크롬에 이미 로그인된 차이나꾹을 써 줘. 로그인이 안 돼 있으면 멈추고 나한테 말해 줘 (비밀번호는 내가 입력할게).\n'
+    + '- 옵션·수량을 아래대로 넣고, 결제(신청 완료) 버튼을 누르기 직전에 멈춰서 상품·옵션·수량·총액을 나한테 확인받아 줘.\n'
+    + '- 카드번호·비밀번호·인증번호는 입력하지 마. 옵션 이름이 다르거나 품절이면 비슷한 걸 고르지 말고 물어봐 줘.\n\n';
+  function lines(only){ var out = [], i = 0;
+    document.querySelectorAll('.sd-claude-line').forEach(function(t){ i++; if (only && only != i) return; if (!only && t.dataset.done == '1') return; out.push((out.length + 1) + ') ' + t.value.trim()); });
+    return out; }
+  function copy(text, n){ var ok = function(){ sdToast ? sdToast('🤖 부탁문 ' + n + '개 상품을 복사했어요.<br>크롬 오른쪽 위 Claude 아이콘 → 붙여넣기(Ctrl+V) → 보내기') : alert('복사했어요'); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, function(){ prompt('아래 글을 복사하세요', text); }); else prompt('아래 글을 복사하세요', text); }
+  var all = document.getElementById('sd-claude-all');
+  if (all) all.onclick = function(){ var L = lines(0); if (!L.length) { alert('주문 안 끝난 상품이 없어요.'); return; } copy(HEAD + L.join('\n\n'), L.length); };
+  document.querySelectorAll('.sd-claude-one').forEach(function(b){ b.onclick = function(){ var L = lines(+b.dataset.line); copy(HEAD + L.join('\n'), 1); }; });
+})();
+</script>
+  {% else %}<p class="muted">비어 있어요. 🧩 작업대에서 상품을 체크하고 <b>[🛒 대량 구매 목록에 담기]</b>를 누르세요.</p>{% endif %}
+</form>
+
+<div class="card" id="imspeed" style="border-left:5px solid #2563eb">
+  <h2>🚚 아이엠스피드 엑셀 신청서 <span class="muted">— 위 목록 그대로 구매대행·배송대행 엑셀을 만들어요</span></h2>
+  <div class="warn" style="margin:8px 0">아이엠스피드는 프로그램이 바로 주문을 넣는 통로(API)가 없어요. 그래서 사이트의 <b>[엑셀등록]</b> 양식에 맞는 파일을 만들어 드려요.
+    <b>업로드 → 신청서 확인 → 결제는 사장님이 사이트에서 직접</b> 해요 (자동 신청·자동 결제 없음). <b>처음엔 상품 1개로 시험 업로드</b>해 보세요.</div>
+  <form method="post" action="/buy/imspeed">
+  {% set live = rows|selectattr('n')|rejectattr('done')|list %}
+  {% if live %}<table><tr><th>상품</th><th>영문 상품명 (통관용 · 필수)</th><th>품목번호 (필수)</th><th>중국 운송장 <span class="muted">(배송대행)</span></th><th>현지 주문번호</th></tr>
+  {% for r in live %}{% set b = bl.get(r.id|string, {}) %}<tr>
+    <td style="min-width:150px">{{ (r.coupang_name or r.keyword)[:26] }}<div class="muted">{{ r.n }}개 · {{ r.cny }}元</div></td>
+    <td><input name="en_{{ r.id }}" value="{{ b.en or '' }}" placeholder="예: Yoga Gear" list="ims-en"></td>
+    <td><input name="hs_{{ r.id }}" value="{{ b.hs or '' }}" list="ims-hs" inputmode="numeric" placeholder="예: 861 (요가복)" style="min-width:130px"></td>
+    <td><input name="trk_{{ r.id }}" value="{{ b.trk or '' }}" placeholder="배송대행만"></td>
+    <td><input name="lord_{{ r.id }}" value="{{ b.lord or '' }}" placeholder="1688 주문번호"></td></tr>{% endfor %}</table>
+  <datalist id="ims-hs">{% for code, ko, en in ims.HS_COMMON %}<option value="{{ code }}">{{ ko }} · {{ en }}</option>{% endfor %}</datalist>
+  <datalist id="ims-en">{% for code, ko, en in ims.HS_COMMON %}<option value="{{ en }}">{{ ko }}</option>{% endfor %}</datalist>
+  <p class="muted">품목번호 칸을 누르면 자주 쓰는 번호가 나와요 (요가복 861 · 레깅스 1119 등). 목록에 없으면 <a href="{{ ims.HS_TABLE }}" data-half="1">아이엠스피드 품목코드표</a>에서 찾아 숫자만 적어 주세요.
+    영문 상품명은 간단하게 (예: Yoga Gear, ladys leggings).</p>
+  {% else %}<p class="muted">주문 안 끝난 상품 중 수량이 있는 게 없어요. 위에서 수량을 넣고 저장하세요.</p>{% endif %}
+
+  <h3 style="margin:16px 0 6px">📮 받는 사람 (사장님 사업장 · 한 번만 저장)</h3>
+  <p class="muted" style="margin:0 0 6px">고객 주소가 아니라 <b>물건을 받는 사장님 쪽 주소</b>예요. 이 컴퓨터 프로그램 안에만 저장돼요. 개인통관번호는 저장하지 않아요 (필요하면 사이트에서 입력).</p>
+  {% if recv_missing %}<div class="warn" style="margin:4px 0">비어 있는 칸: {{ recv_missing|join(', ') }}</div>{% endif %}
+  <div class="grid">
+    {% for k, lab in ims.RECV_KEYS %}<div><label>{{ lab }} *</label><input name="r_{{ k }}" value="{{ recv.get(k, '') }}" {% if k.endswith('_en') %}placeholder="영문으로"{% endif %}></div>{% endfor %}
+    <div><label>배송 메시지</label><input name="r_memo" value="{{ recv.get('memo', '') }}"></div>
+    <div><label>운송 방법</label><select name="r_method">{% for m in ['항공', '해운'] %}<option {{ 'selected' if recv.get('method', '항공') == m }}>{{ m }}</option>{% endfor %}</select></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center">
+    <button class="btn gray" name="act" value="save">💾 저장</button>
+    <button class="btn" style="background:#2563eb" name="act" value="xls_buy">📥 구매대행 엑셀 만들기</button>
+    <button class="btn" style="background:#0f766e" name="act" value="xls_ship">📥 배송대행 엑셀 만들기</button>
+    <a class="btn gray" href="{{ ims.BUY_UPLOAD }}" data-half="1">↗ 구매대행 엑셀등록 화면</a>
+    <a class="btn gray" href="{{ ims.SHIP_UPLOAD }}" data-half="1">↗ 배송대행 엑셀등록 화면</a>
+  </div>
+  <ol class="muted" style="margin:10px 0 0;padding-left:18px;line-height:1.8">
+    <li><b>구매대행</b> = 아이엠스피드가 1688에서 대신 사 줘요 (상세 url이 1688·타오바오 주소여야 해요). <b>배송대행</b> = 사장님이 직접 산 물건을 받아서 보내 줘요 (중국 운송장 번호 필요).</li>
+    <li>상품이 30개를 넘으면 신청서가 30개씩 자동으로 나뉘어요.</li>
+    <li>엑셀을 만든 다음 ↗ 엑셀등록 화면에서 [주의사항 동의] → 배대지 IM SPEED · 받는국가 대한민국 확인 → <b>엑셀업로드</b>.</li>
+    <li>사이트 마이페이지에서 신청서 내용·금액을 확인하고 <b>결제는 직접</b> 해 주세요.</li>
+  </ol>
+  </form>
+</div>
+{% endblock %}

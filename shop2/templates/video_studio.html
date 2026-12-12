@@ -1,0 +1,54 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.vs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}
+.vs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.vs-item{border:1px solid #e2e8f0;border-radius:12px;padding:8px;background:#fff}
+.vs-item video{width:100%;max-height:300px;background:#000;border-radius:8px}
+.vs-item small{color:#64748b}
+.vs-ratio{display:flex;gap:8px;flex-wrap:wrap}.vs-ratio label{display:flex;gap:6px;align-items:center;font-weight:600;border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px;cursor:pointer}
+@media(max-width:900px){.vs-grid{grid-template-columns:1fr}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Video</div>
+  <div class="ws-title">🎬 영상 제작실</div>
+  <p class="ws-sub">상품 사진과 문구로 홍보 영상(MP4)을 자동으로 만들어요. 💬 GPT 창에 <b>"이 상품 쇼츠 만들어줘"</b>라고 해도 돼요. 무료 도구(FFmpeg)로 내 PC에서 만들고, 유튜브·유료 서비스로 보내지 않아요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+  {% if not ffmpeg or not font %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">⚠️ {{ '영상 도구(FFmpeg)가 없어요 → 설치 파일을 다시 실행해 주세요. ' if not ffmpeg }}{{ '한글 글꼴을 찾지 못했어요.' if not font }}</div>{% endif %}
+  <div class="vs-grid">
+    <div class="ws-card"><h3>① 만들기</h3>
+      <label>상품</label><select id="vsProd">{% for p in prods %}<option value="{{ p.id }}" {{ 'selected' if pick == p.id|string }}>{{ p.sku }} · {{ (p.coupang_name or p.keyword)[:36] }} (사진 {{ (p.images or [])|length }}장)</option>{% else %}<option value="">상품이 없어요</option>{% endfor %}</select>
+      <label>비율</label><div class="vs-ratio">{% for k, v in sizes.items() %}<label><input type="radio" name="vsRatio" value="{{ k }}" {{ 'checked' if loop.first }} style="width:auto"> {{ v[2] }}</label>{% endfor %}</div>
+      <label>장면당 길이 (초)</label><input id="vsSec" type="number" value="2.6" min="1.2" max="8" step="0.2">
+      <label>배경음악 (선택)</label><select id="vsMusic"><option value="">없음</option>{% for m in music %}<option>{{ m }}</option>{% endfor %}</select>
+      <label>마지막 장면 문구 (비우면 "쿠팡에서 '키워드' 검색")</label><textarea id="vsEnd" rows="2" placeholder="예) 쿠팡에서&#10;'요가복 세트' 검색"></textarea>
+      <div style="display:flex;gap:8px;margin-top:12px;align-items:center"><button class="ws-btn pri" id="vsMake">🎬 영상 만들기</button><span id="vsMsg" class="muted"></span></div>
+      <p class="muted" style="margin-top:10px">문구는 상품의 저장된 컨셉(GPT가 사진 보고 쓴 문구 포함)을 써요. 쿠팡 기준 금지 표현은 자동으로 빠져요.</p>
+      <h3 style="margin-top:18px">🎵 배경음악 올리기</h3>
+      <form method="post" action="/api/video/music" enctype="multipart/form-data"><input type="file" name="files" accept=".mp3,.m4a,.wav,.aac" multiple>
+        <button class="ws-btn sm" style="margin-top:8px">올리기</button></form>
+      <p class="muted">저작권 걱정 없는 음악만 (유튜브 오디오 보관함 무료 음악 등 · 직접 산 음원은 이용 조건 확인).</p>
+    </div>
+    <div class="ws-card"><h3>② 만든 영상 <small class="muted">({{ videos|length }}개 · 내려받기 ⬇)</small></h3>
+      <div class="vs-list" id="vsList">{% for v in videos %}<div class="vs-item"><video src="{{ v.url }}" controls preload="metadata"></video>
+        <div><a href="{{ v.url }}" download>⬇ {{ v.name }}</a><br><small>{{ v.time }} · {{ v.mb }}MB</small></div></div>{% else %}<p class="muted">아직 없어요.</p>{% endfor %}</div>
+    </div>
+  </div>
+</main></div>
+<script>
+document.getElementById('vsMake').onclick = async () => {
+  const b = document.getElementById('vsMake'), m = document.getElementById('vsMsg');
+  const pid = document.getElementById('vsProd').value; if (!pid) return;
+  b.disabled = true; m.textContent = '🎬 만드는 중… (30초~2분)';
+  try {
+    const r = await fetch('/api/video/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product_id: pid,
+      ratio: document.querySelector('input[name=vsRatio]:checked').value, sec: document.getElementById('vsSec').value, music: document.getElementById('vsMusic').value,
+      end_text: document.getElementById('vsEnd').value || null }) });
+    const j = await r.json();
+    if (!j.ok) { m.textContent = '⚠️ ' + j.message; }
+    else { m.textContent = '✅ ' + j.message; location.href = '/video?pid=' + pid + '&msg=' + encodeURIComponent('🎬 영상을 만들었어요: ' + j.message); }
+  } catch (e) { m.textContent = '⚠️ ' + e.message; }
+  b.disabled = false;
+};
+</script>
+{% endblock %}

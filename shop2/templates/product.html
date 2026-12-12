@@ -1,0 +1,376 @@
+{% extends 'base.html' %}{% block body %}
+{% if p %}
+{% if capture_info and capture_info.path %}
+<div class="card" style="border:1px solid #93c5fd;background:#f8fbff">
+ <h2>📸 차이나꾹 캡처 기록</h2>
+ <p class="muted">캡처 시각: {{ capture_info.at }} · 화면 캡처는 확인 자료이며 상품 상세페이지 사진을 자동으로 대체하지 않습니다.</p>
+ <a href="{{ capture_info.path }}" target="_blank" rel="noopener"><img src="{{ capture_info.path }}" alt="차이나꾹 원본에서 사용자가 캡처한 화면" style="display:block;max-width:420px;width:100%;border:1px solid #cbd5e1;border-radius:8px"></a>
+ <p><a class="btn gray" href="{{ capture_info.url }}" target="_blank" rel="noopener">차이나꾹 원본 다시 열기</a> <a class="btn" href="#detail-work">🎨 상세페이지 만들기</a></p>
+</div>
+{% endif %}
+<div class="card" id="auto-china-capture" style="border:2px solid #2563eb;background:#eff6ff">
+ <h2>📸 차이나꾹 화면 자동 캡처</h2>
+ <p>버튼 한 번 → 크롬이 이 상품의 차이나꾹 화면을 새 창으로 열고 → <b>화면 캡처 + 상품명·가격·옵션·사진 주소 읽기</b> → 이 상품에 저장 → 창을 닫아요. (10~20초)</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+  <button class="btn" type="button" id="cg-auto-shot" style="background:#2563eb">📸 자동 캡처 시작</button>
+  <a class="btn gray" href="/api/product/{{ p.id }}/cg-url" id="cg-open-src" target="_blank" rel="noopener">🇨🇳 차이나꾹 원본 열기</a>
+  <span id="cg-auto-msg" class="muted" role="status" aria-live="polite">차이나꾹에 로그인된 크롬 + 쇼핑몰 도우미 확장 3.4 이상 필요</span></div>
+ <script>
+ (function(){
+  const b=document.getElementById('cg-auto-shot'), m=document.getElementById('cg-auto-msg'), o=document.getElementById('cg-open-src');
+  fetch('/api/product/{{ p.id }}/cg-url').then(r=>r.json()).then(j=>{ if(j.ok){o.href=j.url;} else {o.style.display='none'; b.disabled=true; m.textContent=j.message;} });
+  b.addEventListener('click', async()=>{
+   const j=await (await fetch('/api/product/{{ p.id }}/cg-url')).json();
+   if(!j.ok){m.textContent=j.message;return;}
+   b.disabled=true; m.textContent='⏳ 차이나꾹 창을 열어 캡처하는 중… (창을 건드리지 마세요)';
+   const r=await sdCgShot(j.url); b.disabled=false;
+   m.textContent=(r.ok?'✅ ':'⛔ ')+(r.message||'');
+   if(r.ok) setTimeout(()=>location.reload(),1500);
+   else if(r.noext) document.getElementById('manual-china-capture').open=true;
+  });
+ })();
+ </script>
+</div>
+<details class="card" id="manual-china-capture" style="border:1px dashed #93c5fd;background:#f8fbff">
+ <summary style="cursor:pointer;font-weight:700">✋ 직접 캡처해서 붙여넣기 (자동 캡처가 안 될 때만)</summary>
+ <h2>📸 차이나꾹 캡처 붙여넣기 (확장 실패 시 사용)</h2>
+ <p>① 차이나꾹 상품 상세에서 <b>Win + Shift + S</b>로 상품명·가격·사진 영역 캡처 → ② 아래 빈칸을 클릭하고 <b>Ctrl + V</b> → ③ <b>이 상품에 캡처 저장</b>.</p>
+ <p class="muted">캡처 사진은 해당 상품에 저장되지만, 사진만으로 정확한 가격·옵션·재고를 확정하지 않아요. 캡처 화면을 확인하고 상품 정보를 보완할 수 있어요.</p>
+ <div id="cg-screenshot-paste" tabindex="0" style="min-height:130px;border:2px dashed #60a5fa;background:white;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:12px;cursor:text">여기를 클릭한 뒤 Ctrl + V (또는 아래에서 PNG 선택)</div>
+ <p><input type="file" id="cg-screenshot-file" accept="image/png" style="max-width:350px"></p>
+ <button class="btn" type="button" id="cg-screenshot-submit" style="background:#2563eb">📸 이 상품에 캡처 저장</button>
+ <p id="cg-screenshot-message" role="status" aria-live="polite"></p>
+ <script>
+ (function(){
+  const box=document.getElementById('cg-screenshot-paste'), file=document.getElementById('cg-screenshot-file'), status=document.getElementById('cg-screenshot-message');
+  let picture=null;
+  function load(f){if(!f||f.type!=='image/png'){status.textContent='PNG 이미지로 캡처해 주세요.';return;}if(f.size>6000000){status.textContent='6MB 이하 이미지만 가능해요.';return;}
+   const reader=new FileReader();reader.onload=()=>{picture=reader.result;box.innerHTML='';const im=document.createElement('img');im.src=picture;im.alt='캡처 미리보기';im.style.cssText='max-width:100%;max-height:320px;object-fit:contain';box.appendChild(im);status.textContent='캡처를 받았어요. 저장 버튼을 눌러 주세요.';};reader.readAsDataURL(f);
+  }
+  box.addEventListener('paste',e=>{const f=[...e.clipboardData.items].find(x=>x.type==='image/png');if(f){e.preventDefault();load(f.getAsFile());}else status.textContent='클립보드에 이미지가 없어요. Win + Shift + S로 캡처해 주세요.';});
+  file.addEventListener('change',()=>load(file.files[0]));
+  document.getElementById('cg-screenshot-submit').addEventListener('click',async()=>{if(!picture){status.textContent='먼저 캡처 이미지를 붙여넣어 주세요.';return;}status.textContent='저장 중…';
+    try{const resp=await fetch('/api/product/{{ p.id }}/manual-capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({screenshot:picture})}); const r=await resp.json();status.textContent=r.message||'저장 결과를 확인할 수 없어요.';if(r.ok){const a=document.createElement('a');a.href=r.open;a.textContent=' → 저장된 캡처 확인하기';status.appendChild(a);}}
+    catch(e){status.textContent='쇼핑몰 저장 요청 실패: '+e.message;}
+  });
+ })();
+ </script>
+</details>
+<div class="card" id="coupang-similar" style="border:2px solid #a7f3d0;background:#f0fdf4">
+  <h2>🚀 쿠팡 유사상품 자동 찾기 → 상세 제작 → 등록 준비</h2>
+  <p>버튼 한 번으로 쿠팡 유사상품 검색과 시세 저장을 시작하고, <b>확인된 내 상품정보가 충분할 때만</b> 상세페이지 제작을 시도해요. 타 판매자의 사진·소재·상세설명을 내 제품 정보로 복제하지 않아요.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <div style="flex:1;min-width:240px"><label>쿠팡 검색어 (상품번호 대신 제품 이름)</label><input id="oneclick-keyword" value="{{ (p.source_title if p.source_title and not p.source_title.startswith('차이나꾹 상품 ') else (p.keyword if not p.keyword.startswith('차이나꾹 상품 ') else ''))|e }}" placeholder="예: 여성 부츠컷 요가바지"></div>
+    <button type="button" class="btn" style="background:#059669" onclick="startCoupangOneClick()">🚀 자동 찾기 · 상세 제작 · 등록 준비</button>
+  </div>
+  <p id="oneclick-status" class="muted" role="status">Chrome 쇼핑몰 도우미 확장이 필요해요. 쿠팡 사이트가 읽기를 차단하면 검색 결과를 가져오지 못할 수 있어요.</p>
+  {% if similar.get('items') %}
+  <p><b>최근 비교된 쿠팡 상품 {{ similar['items']|length }}개</b> · {{ similar.get('at','') }} (동일 제품이라고 확인된 것은 아님)</p>
+  <div style="max-height:290px;overflow:auto"><table><tr><th>비교상품</th><th>판매가격</th><th>보기</th></tr>
+  {% for item in similar['items'][:12] %}<tr><td>{{ item.title }}</td><td>{{ item.price|won }}</td><td><a target="_blank" rel="noopener" href="{{ item.url }}">원본 ↗</a></td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+  {% if miss %}<p style="color:#b45309"><b>쿠팡 등록 전에 채울 정보:</b> {{ miss|join(' · ') }}</p>{% else %}<p style="color:#15803d">등록용 필수 상품정보 점검 통과. 쿠팡 계정과 등록 데이터 최종 확인이 필요해요.</p>{% endif %}
+  <p><a class="btn gray" href="#detail-work">상세페이지 확인·수정 ↓</a> <a class="btn gray" href="#coupang-register">쿠팡 등록 준비 ↓</a></p>
+  <script>
+  function startCoupangOneClick(){
+    const keyword=document.getElementById('oneclick-keyword').value.trim();
+    const status=document.getElementById('oneclick-status');
+    if(keyword.length<2 || /^\d+$/.test(keyword)){status.textContent='상품번호만으로 쿠팡 유사상품을 정확히 찾을 수 없어요. 요가바지처럼 제품명을 입력해 주세요.';return;}
+    status.textContent='쿠팡 검색을 열었어요. 확장이 결과를 수집한 뒤 쇼핑몰 상품화면으로 돌아옵니다.';
+    window.open('https://www.coupang.com/np/search?q='+encodeURIComponent(keyword)+'#sd-oneclick={{ p.id }}','_blank','noopener');
+  }
+  </script>
+</div>
+<div class="card" id="product-price-check" style="border:2px solid #93c5fd;background:#eff6ff">
+  <h2>✅ 이 상품의 다음 단계 — 순서대로 진행하세요</h2>
+  <p class="muted">상품번호 <b>{{ p.cg_code or '미등록' }}</b> · 상태 <b>{{ '실제 상품정보 확인 필요' if not (p.source_title or p.images) else '가져온 정보 검토 가능' }}</b></p>
+  {% if p.cg_code and not (p.source_title or p.images) %}<div style="padding:12px;border-radius:10px;background:white;border:1px solid #bfdbfe;margin-bottom:12px"><b>지금은 상품번호만 저장된 상태예요.</b> 상품이 자동으로 확인·수집된 상태가 아닙니다. <a href="/chinaggook?code={{ p.cg_code }}#cg-import-paste">상품정보 복사·붙여넣기</a>를 먼저 하세요. 사진·상품명·가격을 확인한 뒤 상세페이지를 제작할 수 있어요.</div>{% endif %}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <a class="btn gray" href="{{ cg.url if cg and cg.url else '/chinaggook' }}" target="_blank" rel="noopener">① 원본 상품 확인 ↗</a>
+    <button class="btn" type="button" style="background:#2563eb" onclick="checkCoupangPrices()">② 쿠팡 시세 확인 ↗</button>
+    <a class="btn" style="background:#7c3aed" href="#detail-work">④ 상세페이지 제작 ↓</a>
+    <a class="btn" style="background:#f97316" href="#coupang-register">⑤ 쿠팡 등록 준비 ↓</a>
+  </div>
+  {% if p.cg_code %}<a class="btn" style="background:#16a34a" href="/chinaggook?code={{ p.cg_code }}#cg-import-paste">③ 차이나꾹 상품정보 붙여넣기 ↗</a>{% endif %}
+  <p id="cp-price-hint" class="muted">{% if comp['개수'] %}최근 저장한 쿠팡 경쟁 판매가 {{ comp['개수'] }}개 · 최저 {{ comp['최저']|won }} / 중간 {{ comp['중간']|won }}{% else %}쿠팡 판매가 미확인. 크롬 확장이 설치되어 있으면 버튼 클릭 후 검색 결과에서 가격을 읽어 저장합니다.{% endif %}</p>
+  <p class="muted"><b>중요:</b> 쿠팡 판매가격은 경쟁 시세예요. 중국 매입원가를 대신하지 않아요. 원가가 없으면 순이익 계산이나 실제 판매가격 확정 전에 차이나꾹 가격을 확인해야 해요.</p>
+  <form method="post" action="/product/{{ p.id }}/competitor-prices" style="display:flex;align-items:end;gap:8px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px"><label>확장이 작동하지 않으면 쿠팡 가격 붙여넣기</label><input name="prices" placeholder="예: 15900, 16900, 17900"></div>
+    <button type="submit" class="btn gray">📋 가격 저장·추천가 갱신</button>
+  </form>
+  <script>
+    function checkCoupangPrices(){
+      const keyword = {{ (p.source_title if p.source_title and p.keyword.startswith('차이나꾹 상품 ') else p.keyword)|tojson }};
+      if (!keyword || /^차이나꾹 상품 \d+$/.test(keyword)) {
+        alert('상품번호만으로는 쿠팡에서 같은 물건을 찾을 수 없어요. 아래 상품 정보에서 한국어 판매 키워드를 먼저 입력해 저장해 주세요.');
+        return;
+      }
+      const url = 'https://www.coupang.com/np/search?q=' + encodeURIComponent(keyword) + '#sd-shopid={{ p.id }}';
+      window.open(url,'_blank','noopener');
+      document.getElementById('cp-price-hint').textContent = '쿠팡 검색 결과를 열었어요. 확장이 설치되어 있다면 가격을 쇼핑몰에 보내고, 이 페이지를 새로고침하면 반영됩니다.';
+    }
+  </script>
+</div>
+{% endif %}
+
+{% if p and p.cost_krw %}
+<div class="card" style="border-left:5px solid #16a34a"><h2>🍎 국내 도매 · {{ p.supplier }}</h2>
+  <p>도매가 {{ p.cost_krw|won }} (택배비 포함 위탁으로 계산){% if p.source_url %} · <a href="{{ p.source_url }}" target="_blank" rel="noopener">도매처 상품 화면</a>{% endif %} · <a href="/domestic">국내 도매 목록</a></p>
+  <p class="muted">순서: ① 도매처 상품 사진 주소(메인 1장 + 상세 2장 이상)를 아래 '사진 주소'에 넣기 → ② [🛠 자동 제작] (과일·생활용품용 상세페이지 3종 + 자동 검수) → ③ 💲 가격 고르기 → ④ 맨 아래 [🚀 쿠팡 등록] (임시저장 · 판매 승인은 🚀 쿠팡 운영실에서).</p>
+</div>
+{% endif %}
+{% if p and not p.cost_krw %}
+<div class="card" style="border-left:5px solid #e11d48"><h2>🇨🇳 차이나꾹 {% if cg.code %}<span class="muted">상품코드 {{ cg.code }}</span>{% endif %}</h2>
+  {% if cg.code %}
+  {% if cg.pending %}<div class="warn"><b>💾 임시 저장됨 · 정보 입력 대기</b><p style="margin:5px 0">상품번호는 실제로 쇼핑몰에 저장했어요. 가격·상품명·사진이 없으므로 아직 쿠팡 등록은 할 수 없어요. 차이나꾹에서 내용을 복사한 뒤 가져오세요.</p><a class="btn gray" href="/chinaggook?code={{ cg.code }}#cg-import-paste">📋 상품 정보 가져오기</a></div>{% endif %}
+  <p style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn" style="background:#e11d48" href="{{ cg.url }}" target="_blank">🇨🇳 차이나꾹 상품 화면 (대행신청)</a>
+    <a class="btn gray" href="{{ cg.url_1688 }}" target="_blank">1688 원본</a>
+    <a class="btn gray" href="/chinaggook">다른 상품 가져오기</a></p>
+  <p>원화 {{ cg.krw|won }} · 재고 {{ '{:,}'.format(cg.stock) if cg.stock else '-' }} · 가져온 시각 {{ cg.at }} · {{ cg.source }}
+  {% if cg.est %}<br><span class="bad">위안 가격은 원÷환율 추정이에요</span> → 차이나꾹 상품 정보 창을 다시 가져오면 정확해져요.{% endif %}</p>
+  {% if cg.rows %}<details><summary>옵션별 가격·재고 ({{ cg.rows|length }}개)</summary><table><tr><th>종류</th><th>옵션</th><th>원</th><th>위안</th><th>재고</th></tr>
+  {% for r in cg.rows %}<tr><td>{{ r.kind }}</td><td>{{ r.name }}</td><td>{{ r.krw|won }}</td><td>{{ r.cny or '-' }}</td><td>{{ r.stock or '-' }}</td></tr>{% endfor %}</table></details>{% endif %}
+  {% if cg.risk %}<div class="warn">⚠️ <b>브랜드 모방 위험</b>: 원문에 「{{ cg.risk|join(', ') }}」 — 정품이 아닌 브랜드 모방 상품은 쿠팡에서 판매 정지·법적 문제 위험이 커요. 쿠팡 등록이 막혀 있어요.
+    {% if not cg.risk_ok %}<form method="post" action="/product/{{ p.id }}/risk_ok" onsubmit="return confirm('브랜드 로고·이름이 없는 일반 상품이 맞나요?')"><button class="btn gray">로고·브랜드 없는 상품 맞음 (내 책임으로 확인)</button></form>{% else %}<br>✔ 사장님이 확인함{% endif %}</div>{% endif %}
+  <p class="muted">구매대행 신청·결제는 차이나꾹 화면에서 사장님이 직접 눌러요. 확장 '쇼핑몰 도우미'가 신청서 칸(수량·옵션·메모)만 채워 줘요 — 주소·통관부호·결제는 건드리지 않아요.</p>
+  {% else %}
+  <p>이 상품은 차이나꾹에서 가져온 게 아니에요. <a href="/chinaggook">🇨🇳 차이나꾹에서 가져오기</a> · <a href="https://chinaggook.domeggook.com/" target="_blank">차이나꾹 열기</a></p>
+  {% endif %}
+</div>
+{% if p.cost_cny or p.cost_krw %}
+<div class="card"><h2>💲 가격 추천 · 제안 <span class="muted">(지금 판매가 {{ p.sell_price|won }})</span></h2>
+  {% if roas['손익분기 ROAS'] %}<div style="background:#eff6ff;border-radius:10px;padding:10px 12px;margin-bottom:10px">📣 <b>광고 기준</b> (지금 판매가 기준): 손익분기 ROAS <b>{{ roas['손익분기 ROAS'] }}%</b> · 추천 목표 ROAS <b>{{ roas['목표 ROAS'] }}%</b> · 판매 1개당 광고비 {{ roas['판매 1개당 쓸 수 있는 광고비']|won }}까지
+    <div class="muted">쿠팡 광고의 목표 광고수익률(ROAS)을 '추천 목표' 이상으로 두면 광고를 해도 이익의 절반이 남아요. 손익분기보다 낮으면 팔수록 손해.</div></div>
+  {% elif p.sell_price %}<div class="warn">이 가격은 남는 게 없어서 광고하면 손해예요.</div>{% endif %}
+  <table><tr><th>제안</th><th>판매가</th><th>개당 순이익</th><th>이익률</th><th>판정</th><th></th></tr>
+  {% for x in props %}<tr style="{{ 'background:#fff7ed' if x.get('추천') }}"><td>{{ '⭐ ' if x.get('추천') }}{{ x['이름'] }}<div class="muted">{{ x['메모'] }}</div></td>
+    <td><b>{{ x['판매가']|won }}</b></td><td class="{{ 'good' if x['순이익']>0 else 'bad' }}">{{ x['순이익']|won if x['순이익'] else '0원' }}</td><td>{{ x['이익률(%)'] }}%</td><td>{{ x['판정'] }}</td>
+    <td><form method="post" action="/product/{{ p.id }}/price"><input type="hidden" name="price" value="{{ x['판매가'] }}">
+      {% if p.vendor_item_ids %}<label style="display:inline;font-weight:400"><input type="checkbox" name="to_coupang" style="width:auto"> 쿠팡에도</label>{% endif %}
+      <button class="btn gray">이 가격으로</button></form></td></tr>{% endfor %}</table>
+  <form method="post" action="/product/{{ p.id }}/price" style="display:flex;gap:8px;align-items:end;margin-top:8px">
+    <div><label>직접 정하기</label><input name="price" value="{{ p.sell_price or '' }}" style="width:140px"></div>
+    {% if p.vendor_item_ids %}<label style="font-weight:400"><input type="checkbox" name="to_coupang" style="width:auto"> 쿠팡 가격도 바꾸기 (옵션 {{ p.vendor_item_ids|length }}개)</label>{% endif %}
+    <button class="btn gray">저장</button></form>
+  {% if not comp['개수'] %}<p class="muted">경쟁 가격을 위 칸에 적으면 '경쟁 최저 −100원 · 경쟁 중간' 제안도 나와요 (쿠팡 검색 화면의 확장 [시세 읽기]로 채울 수 있어요).</p>{% endif %}
+</div>
+{% else %}
+<div class="card" style="border-left:5px solid #f59e0b"><h2>💲 판매가격 참고</h2>
+{% if comp['개수'] %}<p>쿠팡 경쟁 판매가 {{ comp['개수'] }}개: 최저 <b>{{ comp['최저']|won }}</b> · 중간 <b>{{ comp['중간']|won }}</b> · 최고 {{ comp['최고']|won }}</p>{% endif %}
+<div class="warn">매입원가가 없어 순이익·마진이 포함된 추천가격은 계산하지 않았어요. 차이나꾹 매입가와 물류비를 입력한 뒤 자동 추천가를 확인하세요.</div>
+<a class="btn gray" href="#product-price-check">🔎 쿠팡 경쟁가 확인</a>
+</div>
+{% endif %}
+<div class="card" style="border-left:5px solid #2563eb"><h2>🤖 AI에게 물어보기 <span class="muted">(Gemini·ChatGPT 무료 웹 — 이 프로그램이 대신 부르지 않아요)</span></h2>
+  <p class="muted">버튼을 누르면 이 상품 정보로 만든 질문이 <b>복사</b>되고 이 창에서 AI가 열려요 (돌아오기 = 오른쪽 위 [🛒 쇼핑몰]) → 입력칸에 <b>⌘V</b> → 보내기. 나온 문구는 상품 화면 칸에 붙여 넣으세요.</p>
+  <select id="sd-ask" style="max-width:420px">
+    <option value="concept">상세페이지 컨셉·헤드카피 3가지</option>
+    <option value="name">쿠팡 상품명 5개 (50자 이내)</option>
+    <option value="tags">쿠팡 검색 태그 20개</option>
+    <option value="points">구매 포인트 문장 5개</option></select>
+  <p style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="background:#2563eb" onclick="sdAsk('https://gemini.google.com/app')">✨ Gemini에 물어보기</button>
+    <button class="btn" style="background:#10a37f" onclick="sdAsk('https://chatgpt.com/')">💬 ChatGPT에 물어보기</button></p>
+  <script>
+  const SD_FACTS = {{ {'키워드': p.keyword, '카테고리': p.category, '원문 상품명': p.source_title, '옵션': p.options, '특징': p.features, '소재': p.material, '판매가': p.sell_price}|tojson }};
+  function sdAsk(url){
+    const ask = {concept:'상세페이지 컨셉 3가지와 각 컨셉의 헤드카피(20자 이내)를 제안해줘.', name:'쿠팡 상품명 5개를 제안해줘. 각 50자 이내, 홍보 문구(최저가·무료배송 등) 금지.',
+                 tags:'쿠팡 검색 태그 20개를 쉼표로 나열해줘. 브랜드명 금지.', points:'구매 포인트 문장 5개를 써줘. 각 25자 이내.'}[document.getElementById('sd-ask').value];
+    const facts = Object.entries(SD_FACTS).filter(([k,v]) => v).map(([k,v]) => '- ' + k + ': ' + v).join('\n');
+    const text = '나는 쿠팡에서 ' + (SD_FACTS['카테고리'] || '상품') + '을(를) 파는 판매자야. 아래 상품 정보만 사용해서 ' + ask + '\n\n[상품 정보]\n' + facts +
+      '\n\n[규칙] 정보에 없는 숫자·치수·소재·효능은 지어내지 말 것. 과장 표현(최고·완벽·1위)과 다른 브랜드 이름 금지. 한국어로.';
+    const go = () => { setTimeout(() => { location.href = url; }, 900); };
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => { go(); toast('질문을 복사했어요 → AI 입력칸에 ⌘V'); },
+      () => { prompt('아래 질문을 복사(⌘C)한 뒤 AI에 붙여 넣으세요', text); location.href = url; });
+  }
+  function toast(m){ const t = document.getElementById('sd-toast'); t.textContent = '📋 ' + m; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 6000); }
+  </script>
+</div>
+<div class="card" id="coupang-register"><h2>🛒 쿠팡 운영 <span class="muted">{{ '쿠팡 상품ID ' ~ p.seller_product_id if p.seller_product_id else '아직 쿠팡에 안 올라감' }}</span></h2>
+  {% if p.seller_product_id %}
+  <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
+    <form method="post" action="/product/{{ p.id }}/coupang_items"><button class="btn gray">🔄 상태·옵션ID 가져오기</button></form>
+    <form method="post" action="/product/{{ p.id }}/ship_days" style="display:flex;gap:6px;align-items:end" onsubmit="return confirm('쿠팡에 출고 소요일 변경을 보낼까요? 다시 승인 심사가 될 수 있어요.')">
+      <div><label>출고 소요일</label><input name="days" value="{{ ship_days }}" style="width:70px"></div><button class="btn gray">📅 배송일 바꾸기</button></form>
+    <a class="btn" href="/coupang/ops/{{ p.seller_product_id }}">🚀 쿠팡 운영실 (가격·재고·판매중지·승인 요청)</a></div>
+  <p class="muted">옵션ID: {{ p.vendor_item_ids|join(', ') if p.vendor_item_ids else '없음 (쿠팡 승인 후 생김)' }} · 배송일 바꾸기는 실키로 아직 검증 전이에요.</p>
+  {% else %}<p class="muted">등록 준비가 끝나면 맨 아래 [🚀 이 상품 쿠팡 등록] (임시저장 · 판매 시작 승인은 WING에서 사장님이). 새로 올릴 때 출고 소요일은 {{ ship_days }}일 ([쿠팡 연결]에서 바꿈).</p>{% endif %}
+</div>
+{% endif %}
+<form method="post" action="/product/save" class="card">
+  <h2>{{ (p.sku ~ ' · ' ~ (p.source_title or p.keyword)) if p else '➕ 새 상품' }}</h2>
+  {% if p %}<details style="margin:8px 0;color:#64748b"><summary>상품정보 출처·진행 상태 보기</summary><p>정보 출처: {{ p.data_source }} · 상품번호: {{ p.cg_code or '없음' }}. 임시등록은 상품정보 자동 수집을 의미하지 않아요.</p></details>{% endif %}
+  {% if p %}<input type="hidden" name="id" value="{{ p.id }}">{% endif %}
+  {% if p and not (p.source_title or p.images) %}<div class="warn">상품번호만 저장돼 있어요. 상세페이지에 쓸 상품명·이미지·소재·옵션은 원본 사이트에서 확인해 가져와 주세요. 없는 정보는 자동으로 만들어 넣지 않아요.</div>{% endif %}
+  <div class="grid">
+    <div><label>카테고리</label><select name="category"><option value="">자동 분류</option>{% for c0 in cats %}<option {{ 'selected' if p and p.category==c0 }}>{{ c0 }}</option>{% endfor %}</select></div>
+    <div><label>판매 키워드 *</label><input name="keyword" value="{{ p.keyword if p }}" placeholder="예) 요가복 세트" required></div>
+    <div><label>{{ '도매처 상품 링크' if p and p.cost_krw else '1688 상품 링크' }}</label><input name="source_url" value="{{ p.source_url if p }}" placeholder="https://detail.1688.com/offer/…"></div>
+    <div><label>{{ '도매처 상품명' if p and p.cost_krw else '1688 상품명 (원문)' }}</label><input name="source_title" value="{{ p.source_title if p }}"></div>
+    {% if p and p.cost_krw %}<div><label>국내 도매가 (원) * <span class="muted">{{ p.supplier }}</span></label><input name="cost_krw" value="{{ p.cost_krw }}" required><input type="hidden" name="cost_cny" value="0"><input type="hidden" name="supplier" value="{{ p.supplier }}"></div>
+    {% else %}<div><label>매입가 (위안) *</label><input name="cost_cny" value="{{ p.cost_cny if p }}" required></div>{% endif %}
+    {% if not (p and p.cost_krw) %}<div><label>중국 내 배송비 (위안)</label><input name="cn_ship_cny" value="{{ p.cn_ship_cny if p }}"></div>
+    <div><label>무게 (kg)</label><input name="weight_kg" value="{{ p.weight_kg if p }}"></div>{% endif %}
+    <div><label>최소 주문 수량</label><input name="moq" value="{{ p.moq if p else 1 }}"></div>
+    <div><label>쿠팡 판매가 (원) — 비우면 추천가</label><input name="sell_price" value="{{ p.sell_price if p and p.sell_price }}"></div>
+  </div>
+  <label>옵션 — 예) 색상=블랙,그레이; 사이즈=S,M,L</label><input name="options" value="{{ p.options if p }}">
+  <div class="grid2">
+    <div><label>특징 (쉼표로) — 상품명·상세페이지에 들어가요</label><input name="features" value="{{ p.features if p }}" placeholder="하이웨스트, 쫀쫀한 밴딩"></div>
+    <div><label>소재</label><input name="material" value="{{ p.material if p }}" placeholder="나일론 75% 스판 25%"></div>
+  </div>
+  <label>사진 주소 (한 줄에 하나 · 첫 줄 = 메인 사진, 나머지 = 상세 사진 · 최대 10장) — 1688 사진 위 오른쪽 클릭 → 이미지 주소 복사</label><textarea name="images" rows="4">{{ (p.images|join('\n')) if p }}</textarea>
+  <div class="grid2">
+    <div><label>사이즈표 (첫 줄 = 항목, 쉼표로) — 예: {{ size_hint if p else '사이즈, 허리, 엉덩이, 총장' }}</label><textarea name="size_table" rows="4" placeholder="사이즈,허리,엉덩이,총장&#10;S,60,84,88&#10;M,64,88,90">{{ p.size_table if p }}</textarea></div>
+    <div><label>색상별 사진 (선택 · 한 줄에 '색상=사진주소')</label><textarea name="color_images" rows="4" placeholder="블랙=https://…&#10;그레이=https://…">{{ p.color_images if p }}</textarea></div>
+  </div>
+  <div class="grid"><div><label>제조국 (알면)</label><input name="origin" value="{{ p.origin if p }}"></div></div>
+  <label>경쟁 상품 가격 (쿠팡에서 본 가격, 쉼표로)</label><input name="comp_prices" value="{{ (p.comp_prices|join(', ')) if p }}" placeholder="29900, 32900, 27500">
+  {% if p %}<label>쿠팡 상품명 (생성 후 고칠 수 있어요)</label><input name="coupang_name" value="{{ p.coupang_name }}">{% endif %}
+  <p><button class="btn">💾 저장</button></p>
+</form>
+{% if p %}
+<div class="card"><h2>💰 마진 <a class="btn gray" style="font-size:13px;padding:4px 10px;margin-left:8px" href="/calc?pid={{ p.id }}">🧮 간단 계산기로 보기</a></h2>
+  <table><tr><th>항목</th><th>금액</th></tr>
+  {% for k, v in m['원가'].items() %}<tr><td>{{ k }}</td><td>{{ v|won }}</td></tr>{% endfor %}
+  <tr><td>손익분기 판매가</td><td>{{ m['손익분기 판매가']|won }}</td></tr><tr><td><b>추천 판매가 (개당 {{ s['target_profit']|won }} 남김)</b></td><td><b>{{ m['목표이익 판매가']|won }}</b></td></tr>
+  {% if m.get('순이익') is not none %}<tr><td>판매 수수료 ({{ s['fee_pct'] }}%)</td><td>{{ m['판매 수수료']|won }}</td></tr>
+  <tr><td><b>개당 순이익 · 이익률</b></td><td class="{{ 'good' if m['순이익']>0 else 'bad' }}">{{ m['순이익']|won }} · {{ m['이익률(%)'] }}% · {{ m['판정'] }}</td></tr>{% endif %}
+  </table><p class="muted">환율·수수료·배송비·관세는 [쿠팡 연결·설정]의 설정값(가정)이에요. 실제는 대행사 견적·쿠팡 정산서로 확인.</p>
+  {% if comp['개수'] %}<p><b>경쟁가격</b> 최저 {{ comp['최저']|won }} · 중간 {{ comp['중간']|won }} · 최고 {{ comp['최고']|won }} {% if comp.get('내 가격 순위') %}· 내 가격 {{ comp['내 가격 순위'] }} ({{ comp['중간가 대비'] }}){% endif %}</p>{% endif %}
+</div>
+<div class="card" id="detail-work"><h2>④ 공급처 상세페이지 붙여넣기 · 템플릿 편집</h2>
+  <p class="muted">차이나꾹 공급처에서 사용 허락을 받은 사진 주소나 상세 HTML을 복사해 아래에 붙여넣으세요. 아래에서 사진을 고른 뒤 상품 상세 템플릿을 생성할 수 있어요. 원본을 자동으로 수집할 수 없는 경우에 사용하는 방법이에요.
+  깨진 사진·아이콘·중복·글자가 많은(중국어 설명) 사진은 자동으로 빼 두고, 나머지를 우리 디자인의 '상세 사진' 자리에 넣어요. 쿠팡·스마트스토어 등 다른 판매자 사진은 저작권 때문에 받지 않아요.</p>
+  <form method="post" action="/product/{{ p.id }}/import_detail"><textarea name="paste" rows="4" placeholder="https://cbu01.alicdn.com/img/…jpg&#10;또는 <div class=&quot;detail&quot;>…</div>"></textarea>
+  <p><button class="btn gray">🔎 사진 골라내기</button></p></form>
+  {% if p.supplier_imgs %}
+  <form method="post" action="/product/{{ p.id }}/import_apply">
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+    {% for a in p.supplier_imgs %}<label style="width:150px;font-weight:400;border:2px solid {{ '#16a34a' if a.keep else '#e2e8f0' }};border-radius:10px;padding:6px;margin:0">
+      {% if a.w %}<img src="{{ a.url }}" style="width:100%;height:150px;object-fit:contain;background:#f8fafc;border-radius:6px">{% else %}<div style="height:150px;background:#fee2e2;border-radius:6px"></div>{% endif %}
+      <input type="checkbox" name="keep" value="{{ ikey(a.url) }}" style="width:auto" {{ 'checked' if a.keep }} {{ 'disabled' if not a.w }}> 사용
+      <span class="muted" style="display:block">{{ a.w }}×{{ a.h }}{% if a.why %} · {{ a.why }}{% endif %}</span></label>{% endfor %}
+    </div>
+    <label style="margin-top:12px"><input type="checkbox" name="rights" style="width:auto" {{ 'checked' if p.img_rights }}> 공급처(판매자)가 이 사진을 판매에 써도 된다고 확인했어요 — 쿠팡 등록 전에 꼭 필요</label>
+    <p><button class="btn">🛠 이 사진으로 상세페이지 만들기 (자동 검수)</button></p>
+  </form>{% endif %}
+</div>
+<div class="card"><h2>④ 상세페이지 템플릿 제작 · 미리보기</h2>
+  {% set ds = p.detail_status or '미제작' %}
+  <p style="font-size:18px">상태: <b class="{{ 'good' if ds=='완성' else ('bad' if ds in ('검수 실패','정보 부족','검수 불가') else '') }}">{{ ds }}</b>
+  {% if ds == '완성' %} — 검수를 통과했어요. 쿠팡 등록에 쓸 수 있어요.{% endif %}</p>
+  {% if need %}<div class="warn"><b>채워야 완성돼요 (만들어내지 않아요):</b> {{ need|join(' · ') }}</div>{% endif %}
+  {% if rec %}<p class="muted">있으면 더 좋아요: {{ rec|join(' · ') }}</p>{% endif %}
+  {% if not chrome %}<div class="warn">자동 검수에 Google Chrome이 필요해요 (무료). 크롬을 설치하면 검수까지 자동으로 돼요.</div>{% endif %}
+  <form method="post" action="/product/{{ p.id }}/generate" style="display:inline"><button class="btn">🛠 자동 제작 (제작 → 검수 → 자동 수정)</button></form>
+  <form method="post" action="/product/{{ p.id }}/generate" style="display:inline"><input type="hidden" name="reset_name" value="1"><button class="btn gray">상품명도 새로 만들기</button></form>
+  {% if p.coupang_name %}<p><b>쿠팡 상품명:</b> {{ p.coupang_name }}</p>{% endif %}
+  <form method="post" action="/product/{{ p.id }}/tags" style="background:#f8fafc;border-radius:10px;padding:10px 12px">
+    <b>🔎 쿠팡 검색어 ({{ taglist|length }}/20)</b> <span class="muted">쿠팡 등록 때 '검색어' 칸으로 같이 보내요 · 📊 키워드에 담은 ⭐추천 꼬리 키워드를 먼저 넣어요</span>
+    <div style="margin:6px 0">{% for t in taglist %}<span style="display:inline-block;background:#e2e8f0;border-radius:6px;padding:2px 8px;margin:2px;font-size:13px">{{ t }}</span>{% endfor %}</div>
+    <textarea name="tags" rows="2">{{ p.tags }}</textarea>
+    <div style="display:flex;gap:6px;margin-top:6px"><button class="btn gray" name="mode" value="auto">🔄 20개 자동으로 다시</button><button class="btn gray" name="mode" value="save">저장 (직접 고친 것)</button></div>
+  </form>
+  {% if rep.get('log') %}<details {{ 'open' if ds!='완성' }}><summary><b>검수 기록</b> (시도 {{ rep.get('attempts') }}번)</summary>
+    <pre style="white-space:pre-wrap;font-size:13px;background:#f8fafc;padding:10px;border-radius:8px">{{ rep['log']|join('\n') }}</pre>
+    {% if rep.get('issues') %}<p class="bad">남은 문제: {{ rep['issues']|join(', ') }}</p>{% endif %}
+    {% if rep.get('warnings') %}<p class="muted">참고: {{ rep['warnings']|join(', ') }}</p>{% endif %}</details>{% endif %}
+  {% if rep.get('copy') %}<p class="muted">문구: {{ rep['copy'] }}</p>{% endif %}
+  <div id="real" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:12px 14px;margin:8px 0">
+    <b>🎥 실물 촬영 → 판매</b> <span class="muted">상품 사입 → 실물 촬영 → 쿠팡 상세페이지 → 쇼츠 → 상품 구매 유도</span>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">{% for k, lab in real_steps %}<span style="padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:{{ '#dcfce7' if real_done[k] else '#fff' }};border:1px solid {{ '#16a34a' if real_done[k] else '#cbd5e1' }}">{{ '✅' if real_done[k] else '⬜' }} {{ lab }}</span>{% endfor %}</div>
+
+    <p style="margin:6px 0"><b>① 사입</b> — {% if real_done.buy %}구매 목록에서 주문 끝 ✔{% elif real_inbuy %}구매 목록에 담겨 있어요 → <a href="/buy">🛒 구매 목록</a>에서 주문 후 [주문함 ✔]{% else %}<a href="/buy">🛒 구매 목록</a>에 담아 주문해요{% endif %} · 도착하면 <a href="/rocket">🚀 로켓그로스</a></p>
+
+    <p style="margin:10px 0 4px"><b>② 실물 촬영</b> — 물건이 오면 직접 찍어서 올려요. 직접 찍은 사진·영상이라 저작권 걱정이 줄고, 공급사 사진보다 앞에 들어가요.</p>
+    <details style="margin:0 0 6px"><summary class="muted" style="cursor:pointer">📋 찍을 컷 목록 ({{ real_shots|length }}개)</summary><ol style="margin:6px 0;padding-left:20px;font-size:13px">{% for x in real_shots %}<li>{{ x }}</li>{% endfor %}</ol>
+      <p class="muted" style="font-size:12px;margin:0">밝은 창가·흰 벽 앞, 휴대폰 세로로. 모델 얼굴이 나오면 본인 동의를 받아 주세요.</p></details>
+    <form method="post" action="/product/{{ p.id }}/real/upload" enctype="multipart/form-data" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <input type="file" name="files" accept="image/*,video/mp4,video/quicktime" multiple style="max-width:300px">
+      <input type="hidden" name="use" value="0"><label style="font-weight:400;font-size:13px"><input type="checkbox" name="use" value="1" checked style="width:auto"> 사진은 상품 사진 맨 앞에</label>
+      <button class="btn">⬆ 사진·영상 올리기</button></form>
+    {% if real.photos or real.videos %}<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+      {% for x in real.photos %}<div style="text-align:center;font-size:11px"><img src="/media/{{ x }}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;display:block">
+        <form method="post" action="/product/{{ p.id }}/real/edit" style="display:inline"><input type="hidden" name="rel" value="{{ x }}"><button class="btn gray" name="act" value="delete" style="padding:1px 6px;font-size:11px">빼기</button></form></div>{% endfor %}
+      {% for x in real.videos %}<div style="text-align:center;font-size:11px"><video src="/media/{{ x }}" style="width:72px;height:96px;object-fit:cover;border-radius:8px;display:block" muted></video>🎞 영상
+        <form method="post" action="/product/{{ p.id }}/real/edit" style="display:inline"><input type="hidden" name="rel" value="{{ x }}"><button class="btn gray" name="act" value="delete" style="padding:1px 6px;font-size:11px">빼기</button></form></div>{% endfor %}
+    </div>
+    <form method="post" action="/product/{{ p.id }}/real/edit" style="display:flex;gap:6px;flex-wrap:wrap"><span class="muted" style="font-size:13px">상품 사진 중 내 사진 {{ real_used }}장 ·</span>
+      <button class="btn gray" name="act" value="mine_first" style="padding:3px 10px;font-size:12px">내 사진 맨 앞으로</button>
+      <button class="btn gray" name="act" value="only_mine" style="padding:3px 10px;font-size:12px">공급사 사진 빼고 내 사진만</button></form>{% endif %}
+
+    <p style="margin:12px 0 4px"><b>③ 쿠팡 상세페이지</b> — 사진을 올렸으면 <b>[🛠 상세 다시 만들기]</b> 또는 아래 <b>🧩 캔바풍 템플릿</b>으로. {% if real_done.detail %}✅ 지금 상세: 완성{% else %}<span class="muted">지금 상세: {{ p.detail_status or '아직 없음' }}</span>{% endif %}
+      <br><span class="muted" style="font-size:12px">내 컴퓨터 사진이 들어간 상세는 쿠팡에 <b>🖼 JPG로 내려받기</b>로 올려요 (사진 주소가 내 컴퓨터라 HTML로는 안 보여요).</span></p>
+
+    <p style="margin:12px 0 4px"><b>④ 쇼츠</b> — 세로 1080×1920 MP4.</p>
+    <form method="post" action="/product/{{ p.id }}/shorts" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <select name="src" style="width:auto">{% for x in real.videos %}<option value="{{ x }}">🎞 내 영상 {{ loop.index }}로 (제목 자막 + 마지막 4초 구매 안내)</option>{% endfor %}<option value="photos">📷 사진으로 (내 사진 먼저)</option></select>
+      {% if real.videos %}<select name="sec" style="width:auto"><option>15</option><option>20</option><option>30</option><option>10</option></select><span class="muted">초</span>{% endif %}
+      <button class="btn">🎬 쇼츠 만들기</button></form>
+    {% if real.shorts %}<video src="/media/{{ real.shorts }}" controls style="width:200px;border-radius:12px;display:block;margin-top:8px"></video><a href="/media/{{ real.shorts }}" download>⬇ 쇼츠 MP4 내려받기</a>{% endif %}
+
+    <p style="margin:12px 0 4px"><b>⑤ 구매 유도</b> — 쇼츠 올릴 때 붙여 넣을 글이에요. 업로드는 사장님이 유튜브·인스타에서 직접 해요.</p>
+    <form method="post" action="/product/{{ p.id }}/real/edit" style="display:flex;gap:6px;flex-wrap:wrap;align-items:end"><input type="hidden" name="act" value="promo">
+      <div><label style="font-size:12px">쿠팡 검색어 (짧게)</label><input name="word" value="{{ real.word or real_promo.word }}" style="width:200px"></div>
+      <div><label style="font-size:12px">쿠팡 상품 주소 (선택)</label><input name="link" value="{{ real.link or '' }}" placeholder="https://www.coupang.com/vp/products/…" style="width:300px"></div>
+      <button class="btn gray">저장</button></form>
+    {% for k, lab in [('title', '제목'), ('desc', '설명'), ('pin', '고정 댓글'), ('tags', '해시태그')] %}
+    <div style="margin-top:6px"><label style="font-size:12px">{{ lab }} <button type="button" class="btn gray" style="padding:1px 8px;font-size:11px" onclick="navigator.clipboard.writeText(this.parentElement.nextElementSibling.value);this.textContent='복사됨 ✓'">복사</button></label>
+      <textarea rows="{{ 4 if k == 'desc' else 1 }}" readonly style="width:100%;font-size:13px">{{ real_promo[k] }}</textarea></div>{% endfor %}
+    <p class="muted" style="font-size:12px;margin:6px 0 0">내 상품 홍보라 '유료 광고' 표시 대상은 아니지만, 쿠팡 파트너스 링크를 쓰면 "이 영상은 쿠팡 파트너스 활동으로 수수료를 받을 수 있어요" 문구를 꼭 넣어야 해요.</p>
+  </div>
+  <details id="tpl" style="background:#fdf8f3;border:1px solid #ecd9c6;border-radius:10px;padding:10px 12px;margin:8px 0" {{ 'open' if p.theme in tpl_ids }}>
+    <summary style="cursor:pointer"><b>🧩 캔바풍 템플릿 — 템플릿 고르기 · 사진 순서 · 글꼴 바꾸기</b> <span class="muted">(사진은 자동으로 들어가요 · 바꾸고 싶을 때만)</span></summary>
+    <form method="post" action="/product/{{ p.id }}/tpl" style="margin-top:8px">
+      {% set imgs = p.images or [] %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">
+      {% for slot, lab in tpl_slots %}{% set cur = tpl_mine.get(slot) %}<div><label>{{ lab }}</label>
+        <select name="ph_{{ slot }}"><option value="">자동 ({{ (tpl_auto.get(slot, 0) + 1) if imgs else '-' }}번)</option>{% for u in imgs %}<option value="{{ loop.index0 }}" {{ 'selected' if cur == loop.index0 }}>{{ loop.index }}번 사진</option>{% endfor %}<option value="none" {{ 'selected' if cur == -1 }}>이 칸 빼기</option></select></div>{% endfor %}
+      </div>
+      {% if imgs %}<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">{% for u in imgs[:12] %}<div style="text-align:center;font-size:11px;color:#64748b"><img src="{{ u }}" referrerpolicy="no-referrer" loading="lazy" style="width:64px;height:64px;object-fit:cover;border-radius:6px;display:block" onerror="this.style.visibility='hidden'">{{ loop.index }}번</div>{% endfor %}</div>{% endif %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <div><label>제목 글꼴</label><select name="font_title"><option value="">기본 설정 따르기</option>{% for k, f in tpl_fonts.items() %}<option value="{{ k }}" {{ 'selected' if tpl_mine.get('font_title') == k }}>{{ f[0] }}</option>{% endfor %}</select></div>
+        <div><label>본문 글꼴</label><select name="font_body"><option value="">기본 설정 따르기</option>{% for k, f in tpl_fonts.items() %}<option value="{{ k }}" {{ 'selected' if tpl_mine.get('font_body') == k }}>{{ f[0] }}</option>{% endfor %}</select></div>
+        <div><label>템플릿</label><select name="tid" id="tpl-tid-{{ p.id }}">{% for tid in tpl_ids %}<option value="{{ tid }}" {{ 'selected' if p.theme == tid }}>{{ tpl_names[tid] }}</option>{% endfor %}</select></div>
+        <button class="btn gray" name="act" value="save">💾 저장</button>
+        <a class="btn gray" href="/tpl/preview?pid={{ p.id }}" onclick="this.href='/tpl/preview?pid={{ p.id }}&tid='+document.getElementById('tpl-tid-{{ p.id }}').value" target="_blank" rel="noopener" data-newwin="1">👀 바로 보기</a>
+        <button class="btn" name="act" value="build">🛠 이 템플릿으로 다시 만들기 (검수 포함)</button>
+      </div>
+      <p class="muted" style="margin:6px 0 0">스토어 이름·강조색·안내 문구는 <a href="/canva#tpl">🎨 상세 템플릿·캔바</a>에서 한 번에 바꿔요.</p>
+    </form>
+  </details>
+  <form method="post" action="/canva/pick" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0;font-size:13px"><input type="hidden" name="pid" value="{{ p.id }}"><input type="hidden" name="back" value="/product/{{ p.id }}">
+    <b>🎨 캔바 꾸밈 조각:</b>{% if canva_sets %}<select name="set" style="width:auto;padding:4px 8px">{% for k, n in canva_sets %}<option value="{{ k }}" {{ 'selected' if k == canva_cur }}>{{ n }}</option>{% endfor %}</select>
+    <button class="btn gray" style="padding:4px 10px;font-size:13px">바꾸기</button> <span class="muted">바꾼 뒤 [🛠 자동 제작]을 다시 눌러 주세요{% if rep.get('canva') %} · 지금 상세: '{{ rep.get('canva') }}' 들어감{% endif %}</span>
+    {% else %}<span class="muted">아직 없어요 → <a href="/canva">캔바로 만든 배너·안내문 올리기</a></span>{% endif %}</form>
+  {% if p.detail_status == '완성' %}<p><a class="btn gray" href="/product/{{ p.id }}/export.zip">🖼 상세페이지를 JPG로 내려받기 (쿠팡 상세 이미지용)</a></p>{% endif %}
+  {% if p.detail_variants %}
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+  {% for t, v in p.detail_variants.items() %}
+    <div style="flex:1;min-width:260px;border:2px solid {{ '#f97316' if t==p.theme else '#e2e8f0' }};border-radius:12px;padding:10px">
+      <b>{{ themes[t]['이름'] }}</b> · <span class="{{ 'good' if v.status=='완성' else 'bad' }}">{{ v.status }}</span> {% if t==p.theme %}<span class="muted">(선택됨)</span>{% endif %}
+      <iframe src="/product/{{ p.id }}/detail?theme={{ t }}" style="width:100%;height:520px;border:1px solid #e2e8f0;border-radius:8px;margin:8px 0"></iframe>
+      {% if t != p.theme %}<form method="post" action="/product/{{ p.id }}/theme"><input type="hidden" name="theme" value="{{ t }}"><button class="btn gray">이 디자인으로</button></form>{% endif %}
+    </div>
+  {% endfor %}</div>
+  {% elif p.detail_html %}<iframe src="/product/{{ p.id }}/detail" style="width:100%;max-width:880px;height:720px;border:1px solid #e2e8f0;border-radius:8px;margin-top:10px"></iframe>{% endif %}
+</div>
+<div class="card"><h2>🎬 상품 영상 · 🪄 배경 제거</h2>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+    <form method="post" action="/product/{{ p.id }}/nobg"><button class="btn gray">🪄 메인 사진 배경 지우기 (rembg)</button></form>
+    <form method="post" action="/product/{{ p.id }}/video"><button class="btn">🎬 상품 영상 만들기 (MP4 · 무료)</button></form>
+  </div>
+  {% if p.main_nobg %}<p>배경 지운 메인 사진: <a href="/media/{{ p.main_nobg }}" download>내려받기</a> <span class="muted">(쿠팡에 쓰려면 WING에서 직접 올려 주세요 — 등록 사진 주소는 원본)</span></p>{% endif %}
+  {% if p.video_path %}<video src="/media/{{ p.video_path }}" controls style="width:270px;border-radius:12px;display:block;margin-top:10px"></video>
+  <a href="/media/{{ p.video_path }}" download>MP4 내려받기</a>{% endif %}
+  <p class="muted">세로 1080×1920 · 사진 + 자막(상품명·포인트) + 천천히 움직이는 효과 · 상품 정보에 있는 사진·문구만 사용</p>
+</div>
+<div class="card" style="display:flex;gap:10px">
+  <form method="post" action="/register"><input type="hidden" name="ids" value="{{ p.id }}"><button class="btn">🚀 이 상품 쿠팡 등록</button></form>
+  <form method="post" action="/product/{{ p.id }}/delete" onsubmit="return confirm('삭제할까요?')"><button class="btn red">삭제</button></form>
+  {% if p.last_error %}<div class="warn" style="flex:1">마지막 오류: {{ p.last_error }}</div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

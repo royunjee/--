@@ -1,0 +1,153 @@
+{
+  "manifest_version": 3,
+  "name": "쇼핑몰 도우미",
+  "version": "3.7.0",
+  "description": "차이나꾹 드래그 영역 캡처 및 상품 이미지 저장, 기존 상품 작업실 연결, AI 작업(채팅으로 크롬 조작)",
+  "permissions": [
+    "storage",
+    "tabs",
+    "alarms",
+    "activeTab",
+    "debugger"
+  ],
+  "host_permissions": [
+    "https://www.coupang.com/*",
+    "https://api.frankfurter.dev/*",
+    "https://api.frankfurter.app/*",
+    "http://127.0.0.1:8502/*",
+    "https://chinaggook.domeggook.com/*",
+    "https://domeggook.com/*",
+    "https://*.domeggook.com/*",
+    "http://127.0.0.1:8600/*",
+    "<all_urls>",
+    "http://localhost:8600/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://domeggook.com/*",
+        "https://*.domeggook.com/*"
+      ],
+      "js": [
+        "common.js",
+        "domelist.js",
+        "page1688.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.coupang.com/np/search*"
+      ],
+      "js": [
+        "common.js",
+        "coupang.js",
+        "coupangbulk.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://domeggook.com/*",
+        "https://*.domeggook.com/*"
+      ],
+      "js": [
+        "common.js",
+        "agentfill.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.coupang.com/vp/products/*"
+      ],
+      "js": [
+        "coupangfind.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://chinaggook.domeggook.com/*"
+      ],
+      "js": [
+        "cg2shop.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1:8600/*",
+        "http://localhost:8600/*"
+      ],
+      "js": [
+        "shopmark.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.coupang.com/np/search*",
+        "https://snxbest.naver.com/*",
+        "https://datalab.naver.com/shoppingInsight/*",
+        "https://www.11st.co.kr/browsing/*",
+        "https://www.gmarket.co.kr/n/best*",
+        "https://*.auction.co.kr/*"
+      ],
+      "js": [
+        "best2shop.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "backbar.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://chinaggook.domeggook.com/home/leaving/list.php*"
+      ],
+      "js": [
+        "chinaorders.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.coupang.com/np/search*"
+      ],
+      "js": [
+        "rgscan.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1:8600/*",
+        "http://localhost:8600/*"
+      ],
+      "js": [
+        "agentlink.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ],
+  "options_page": "options.html",
+  "action": {
+    "default_title": "쇼핑몰 도우미 설정",
+    "default_popup": "options.html"
+  }
+}

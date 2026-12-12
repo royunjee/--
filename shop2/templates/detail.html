@@ -1,0 +1,29 @@
+<div style="max-width:860px;margin:0 auto;font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#222;line-height:1.7">
+  <div style="text-align:center;padding:36px 16px 20px">
+    {% if category %}<div style="font-size:14px;letter-spacing:2px;color:#888">{{ category }}</div>{% endif %}
+    <h1 style="font-size:28px;margin:8px 0 0">{{ name }}</h1>
+  </div>
+  {% if images %}<img src="{{ images[0] }}" alt="{{ name }}" style="width:100%;display:block">{% endif %}
+  {% if features %}
+  <div style="padding:32px 20px;background:#f7f7f7">
+    <h2 style="font-size:22px;text-align:center;margin:0 0 18px">이런 점이 좋아요</h2>
+    <ul style="list-style:none;padding:0;margin:0 auto;max-width:560px">
+      {% for f in features %}<li style="padding:12px 16px;margin:8px 0;background:#fff;border-radius:10px;font-size:17px">✔ {{ f }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% for img in images[1:] %}<img src="{{ img }}" alt="{{ name }} 상세 {{ loop.index }}" style="width:100%;display:block">{% endfor %}
+  {% if options or material %}
+  <div style="padding:32px 20px">
+    <h2 style="font-size:22px;text-align:center;margin:0 0 18px">상품 정보</h2>
+    <table style="width:100%;max-width:560px;margin:0 auto;border-collapse:collapse;font-size:16px">
+      {% for k, vals in options %}<tr><th style="text-align:left;padding:10px;border-bottom:1px solid #ddd;width:30%">{{ k }}</th><td style="padding:10px;border-bottom:1px solid #ddd">{{ vals|join(', ') }}</td></tr>{% endfor %}
+      {% if material %}<tr><th style="text-align:left;padding:10px;border-bottom:1px solid #ddd">소재</th><td style="padding:10px;border-bottom:1px solid #ddd">{{ material }}</td></tr>{% endif %}
+    </table>
+  </div>
+  {% endif %}
+  {% if notice %}<div style="padding:24px 20px;background:#f7f7f7;font-size:14px;color:#555">
+    <b>꼭 확인해 주세요</b><br>
+    {% for n in notice %}· {{ n }}<br>{% endfor %}
+  </div>{% endif %}
+</div>

@@ -1,0 +1,52 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #16a34a"><h2>🍎 국내 도매 · 과일 · 생활용품 <span class="muted">— 중간상 적은 순 · 담고 → 마진 남는 것만 고르기</span></h2>
+  <p class="muted">위탁: 주문이 들어오면 도매처가 고객에게 바로 보내요 (재고 없음). 도매가는 사업자 로그인 뒤에만 보여서 이 프로그램이 자동으로 못 가져와요 → 목록을 드래그 복사해서 붙여넣기.</p>
+  <div class="warn" style="margin-bottom:10px">다이소는 판매자에게 도매로 팔지 않고, 다이소에서 사서 되파는 건 남는 게 거의 없어요. 상품명에 '다이소'를 쓰면 상표 문제도 생길 수 있어요. 그래서 <b>다이소 상품을 만드는 곳(중국 공장·직수입 업체)</b>을 찾았어요. 천~3천원짜리는 쿠팡 수수료·택배비를 빼면 손해라 <b>2~5개 묶음 세트</b>로 파는 게 기본이에요.</div>
+  <div class="warn" style="margin-bottom:10px;background:#eff6ff;border-color:#93c5fd">🌏 <b>해외 도매</b>가 원가는 가장 싸지만 관세·국제배송·배송 1~3주가 붙어요. 해외 상품은 이 표의 마진 계산(국내 위탁용) 대신 <a href="/chinaggook">🇨🇳 차이나꾹</a> / <a href="/product/new">➕ 상품 추가</a>(위안 입력)로 넣으면 관세·국제배송까지 계산돼요.</div>
+  {% for g in sups|groupby('group') %}<h3 style="margin:14px 0 6px">{{ g.grouper }}</h3>
+  <table><tr><th>도매처</th><th>중간상</th><th>종류</th><th>위탁배송</th><th>조건</th><th>메모</th><th></th></tr>
+  {% for x in g.list|sort(attribute='direct') %}<tr><td><b>{{ x.name }}</b></td><td><b class="{{ 'good' if x.direct.startswith('①') }}">{{ x.direct }}</b></td><td>{{ x.kind }}</td><td>{{ x.consign }}</td><td>{{ x.cond }}</td><td>{{ x.memo }}<div class="muted">출처: {{ x.src }}</div></td>
+    <td style="white-space:nowrap">{% if x.url %}<a class="btn" style="padding:5px 12px;font-size:13px;background:#16a34a" href="{{ x.url }}" {{ 'target="_blank" rel="noopener"'|safe if x.url.startswith('http') }}>열기</a>{% if x.user_url %}<div class="muted" style="font-size:11px">내가 넣은 주소</div>{% endif %}{% endif %}
+      {% if x.url.startswith('http') or not x.url %}<details style="margin-top:4px"><summary class="muted" style="font-size:12px;cursor:pointer">{{ '주소 고치기' if x.url else '주소 넣기' }}</summary>
+        <form method="post" action="/domestic/supplier_url" style="display:flex;gap:4px;margin-top:4px"><input type="hidden" name="name" value="{{ x.name }}"><input name="url" value="{{ x.url }}" placeholder="https://" style="width:170px;padding:5px"><button class="btn gray" style="padding:5px 8px">저장</button></form></details>{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
+  <p class="muted">[열기]가 없는 곳은 공식 주소를 아직 확인 못 한 곳이에요 → 사장님이 사이트를 찾으면 [주소 넣기]에 한 번만 넣어 두세요. 에코앤팜·대봉유통 주소는 회사 이메일 주소로 짐작한 거라 안 열리면 고쳐 주세요. 가입 전 사업자 조건·예치금·반품(신선식품은 단순변심 반품 불가 많음)을 꼭 확인하세요.</p>
+</div>
+
+<div class="card"><h2>📥 도매 상품 담기</h2>
+  <form method="post" action="/domestic/paste">
+    <textarea name="text" rows="6" placeholder="도매처 상품 목록을 드래그 → ⌘C → 여기 ⌘V&#10;예) 고당도 샤인머스캣 2kg 2수  25,900원&#10;    제주 감귤 5kg 로얄과  14,500원"></textarea>
+    <div class="grid"><div><label>도매처</label><select name="supplier">{% for sp in sups %}<option>{{ sp.name }}</option>{% endfor %}<option>기타</option></select></div>
+      <div><label>또는 상품 하나: 상품명</label><input name="name"></div><div><label>도매가 (원)</label><input name="supply"></div>
+      <div><label>상품 주소 (선택)</label><input name="url"></div><div><label>택배비 (도매가에 포함이면 비움)</label><input name="ship_cost"></div>
+      <div><label>쿠팡 경쟁가 (선택)</label><input name="comp"></div></div>
+    <p><button class="btn" style="background:#16a34a">📥 담기</button></p>
+  </form>
+</div>
+
+<div class="card"><h2>💰 마진 순위 ({{ rows|length }}개) <span class="muted">이익 많은 순 · 수수료 {{ s.fee_pct }}% · 파손·클레임 {{ s.loss_pct }}% · 목표 {{ s.target_profit|int }}원</span></h2>
+  {% if rows %}<table><tr><th>상품</th><th>도매가</th><th>손익분기</th><th>목표 이익가</th><th>경쟁가−100</th><th>내 판매가 → 순이익</th><th></th></tr>
+  {% for r in rows %}{% set x = r.cur or r.best %}<tr style="{{ 'background:#f0fdf4' if x['판정']=='추천' or (r.cur and r.cur['순이익']>=s.target_profit) }}">
+    <td><b>{{ r.name }}</b><div class="muted">{{ r.supplier }} · {{ '과세(부가세 반영)' if r.taxable else '면세 농산물' }}{% if r.url %} · <a href="{{ r.url }}" target="_blank" rel="noopener">도매처 상품</a>{% endif %} · <a href="{{ r.cp }}" target="_blank" rel="noopener">쿠팡에서 비교</a></div></td>
+    <td>{{ r.supply|won }}</td>
+    {% for p in r.props %}<td>{{ p['판매가']|won }}<div class="{{ 'good' if p['순이익']>=s.target_profit else ('bad' if p['순이익']<0 else 'muted') }}">이익 {{ '{:,}'.format(p['순이익']) }}원 · {{ p['이익률(%)'] }}%</div></td>{% endfor %}{% if r.props|length < 3 %}<td class="muted">경쟁가 적으면 나옴</td>{% endif %}
+    <td><form method="post" action="/domestic/{{ r.id }}/save" style="display:flex;gap:4px;align-items:center"><input name="sell_price" value="{{ r.sell_price or r.best['판매가'] }}" style="width:95px">
+        <input name="comp" value="{{ r.comp or '' }}" placeholder="경쟁가" style="width:85px"><button class="btn gray" style="padding:5px 9px">저장</button></form>
+      {% if r.cur %}<div class="{{ 'good' if r.cur['순이익']>=s.target_profit else 'bad' }}">→ 순이익 {{ '{:,}'.format(r.cur['순이익']) }}원 ({{ r.cur['이익률(%)'] }}%)</div>{% endif %}</td>
+    <td style="white-space:nowrap"><form method="post" action="/domestic/{{ r.id }}/to_product" style="display:inline"><button class="btn" style="padding:5px 9px;background:#f97316" title="상세페이지 제작 → 쿠팡 등록 흐름으로">🛒 쿠팡에 올릴 상품으로</button></form>
+      <form method="post" action="/domestic/{{ r.id }}/delete" onsubmit="return confirm('지울까요?')" style="display:inline"><button class="btn gray" style="padding:5px 9px">✕</button></form></td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">아직 없어요. 위에서 도매처 목록을 붙여넣으세요.</p>{% endif %}
+</div>
+
+<form method="post" action="/domestic/settings" class="card"><h2>⚙️ 국내 마진 설정</h2>
+  <div class="grid">
+    <div><label>쿠팡 판매 수수료 (%) — WING 카테고리 수수료표로 확인</label><input name="fee_pct" value="{{ s.fee_pct }}"></div>
+    <div><label>고객 배송비 수수료 (%)</label><input name="ship_fee_pct" value="{{ s.ship_fee_pct }}"></div>
+    <div><label>파손·클레임 대비 (%)</label><input name="loss_pct" value="{{ s.loss_pct }}"></div>
+    <div><label>목표 이익 (원/건)</label><input name="target_profit" value="{{ s.target_profit|int }}"></div>
+    <div><label>고객이 내는 배송비 (0 = 무료배송)</label><input name="ship_charge" value="{{ s.ship_charge|int }}"></div>
+    <div><label>기본 택배비 (도매가에 포함이면 0)</label><input name="ship_cost" value="{{ s.ship_cost|int }}"></div></div>
+  <p class="muted">과일처럼 가공 안 한 농산물은 부가세 면세라 부가세를 빼지 않았어요 (생활용품 도매처 상품은 과세로 보고 부가세를 자동으로 빼요). 쿠팡 수수료 기본값 10.8%는 마켓플레이스 최대 수준(안전하게 잡음) — 실제 과일 카테고리 요율로 바꾸세요. 월 매출 100만원 이상이면 서비스 이용료(월 5.5만원)가 따로 있어요.</p>
+  <p><button class="btn gray">저장</button></p>
+</form>
+<p class="muted">마진 좋은 상품 → [🛒 쿠팡에 올릴 상품으로] → 상품 화면에서 사진 주소 넣기 → [🛠 자동 제작] (과일·생활용품 전용 상세페이지 + 자동 검수) → [🚀 쿠팡 등록] (임시저장 · 사장님 승인). 도매처가 주는 상세페이지를 쓰려면 상품 화면의 [다른 곳 상세페이지 가져오기]에 주소를 넣으세요 (그 도매처 상품 판매에만 쓰는 조건이 많아요).</p>
+{% endblock %}

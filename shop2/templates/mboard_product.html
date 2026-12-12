@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Smartstore Product</div>
+  <div class="ws-title">{{ det.name if det else '상품 상세' }}</div>
+  <div class="ws-actions"><a class="ws-btn" href="/mboard?m=naver&tab=products">← 상품 목록</a><a class="ws-btn" href="https://sell.smartstore.naver.com/" target="_blank" rel="noopener" data-noframe="1">스마트스토어센터에서 수정 ↗</a></div>
+  {% if err %}<div class="ws-warn">❌ {{ err }}</div>{% elif det %}
+  <div class="ws-kpis"><div class="ws-kpi"><div class="l">판매가</div><div class="n">{{ '{:,}'.format(det.price) }}원</div></div>
+    <div class="ws-kpi"><div class="l">재고</div><div class="n">{{ det.stock }}</div></div><div class="ws-kpi"><div class="l">상태</div><div class="n" style="font-size:20px">{{ det.status }}</div></div>
+    <div class="ws-kpi"><div class="l">상세페이지 글자 수</div><div class="n" style="font-size:22px">{{ '{:,}'.format(det.detail_len) }}</div><div class="s">카테고리 {{ det.category }}</div></div></div>
+  <div class="ws-grid"><div class="ws-card"><h3>사진 {{ det.images|length }}장</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px">{% for u in det.images %}<img src="{{ u }}" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">{% endfor %}</div></div>
+    <div class="ws-card"><h3>옵션 {{ det.options|length }}개 · 태그</h3>{% if det.options %}<table class="ws-table"><tr><th>옵션</th><th>재고</th><th>추가금</th></tr>{% for o in det.options %}<tr><td>{{ o.name }}</td><td>{{ o.stock }}</td><td>{{ o.price }}</td></tr>{% endfor %}</table>{% else %}<p class="d">단일 상품</p>{% endif %}
+      <div style="margin-top:10px">{% for t in det.tags %}<span class="ws-tag blue" style="margin:2px">{{ t }}</span>{% endfor %}</div></div></div>
+  {% endif %}
+</main></div>
+{% endblock %}

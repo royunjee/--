@@ -1,0 +1,59 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card"><h2>📦 콘텐츠 등록 관리실</h2>
+  <p class="muted">외부 사이트에서 만든 <b>상세페이지(JPG·PNG·HTML)</b>와 <b>상품영상(MP4)</b>을 올리면 → 상품코드로 자동 연결 → 미리보기 → 승인한 상품만 쿠팡에 등록해요.
+  파일 이름에 상품코드를 넣으면 자동으로 연결돼요 (예: <code>Y-001_01.jpg</code>, <code>Y-001_02.jpg</code>, <code>Y-001.mp4</code>).</p>
+  <div class="kpi">{% for k, v in cnt.items() %}<div>{{ k }} <b class="{{ 'bad' if k in ('등록 실패','수정 필요') and v else ('good' if k=='등록 성공' and v else '') }}">{{ v }}</b></div>{% endfor %}</div>
+  {% if mode == 'test' %}<div class="warn">🧪 테스트 모드 — 쿠팡에 보내지 않고 등록 데이터만 검사해요.</div>{% endif %}
+</div>
+<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <a class="btn" style="background:#e11d48;font-size:17px;padding:12px 20px" href="/chinaggook">🇨🇳 차이나꾹 상품 가져오기</a>
+  <a class="btn gray" style="font-size:17px;padding:12px 20px" href="https://chinaggook.domeggook.com/" target="_blank" rel="noopener">🇨🇳 차이나꾹 열기 ↗</a>
+  <a class="btn dark" style="font-size:17px;padding:12px 20px" href="/coupang">🛒 쿠팡 연결 (상세·가격·로켓그로스·배송일)</a>
+  <a class="btn gray" style="font-size:17px;padding:12px 20px" href="https://wing.coupang.com/" target="_blank" rel="noopener">🛒 쿠팡 WING ↗</a>
+</div>
+<div class="card"><h2>🔗 제작 사이트 바로가기 <span class="muted">(자동 연동 없음 — 만든 파일을 내려받아 아래에 올려 주세요)</span></h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">{% for n, u, d in sites %}<a class="btn gray" href="{{ u }}" target="_blank" rel="noopener" title="{{ d }}">{{ n }} ↗</a>{% endfor %}</div>
+</div>
+<div class="grid2">
+  <form class="card" method="post" action="/content/upload" enctype="multipart/form-data"><h2>📄 상세페이지 가져오기</h2>
+    <input type="hidden" name="kind" value="detail"><input type="file" name="files" multiple accept=".jpg,.jpeg,.png,.html,.htm">
+    <p class="muted">JPG·PNG(여러 장이면 이름 끝 번호 순서: _01, _02…) 또는 HTML · 여러 상품을 한꺼번에 올려도 돼요</p>
+    <button class="btn">⬆ 올리기</button></form>
+  <form class="card" method="post" action="/content/upload" enctype="multipart/form-data"><h2>🎬 상품영상 가져오기</h2>
+    <input type="hidden" name="kind" value="video"><input type="file" name="files" multiple accept=".mp4">
+    <p class="muted">MP4 여러 개 한꺼번에 · 길이·해상도·용량 확인 + 썸네일 자동 추출</p>
+    <button class="btn">⬆ 올리기</button></form>
+</div>
+{% if pending %}<div class="card"><h2>⏳ 확인 대기 ({{ pending|length }}) <span class="muted">— 자동 연결이 불확실한 파일</span></h2>
+<table><tr><th>파일</th><th>종류 · 정보</th><th>이유</th><th>연결할 상품</th><th></th></tr>
+{% for f in pending %}<tr><td>{{ f.filename }}</td><td>{{ {'detail':'상세 이미지','html':'상세 HTML','video':'영상'}[f.kind] }} · {{ f.width }}×{{ f.height }}{% if f.duration %} · {{ f.duration }}초{% endif %} · {{ mb(f.size) }}</td>
+<td class="muted">{{ f.match_reason }}</td>
+<td><form method="post" action="/content/connect" style="display:flex;gap:6px"><input type="hidden" name="fid" value="{{ f.id }}">
+<select name="product_id"><option value="">상품 고르기</option>{% for p in products %}<option value="{{ p.id }}" {{ 'selected' if p.id==f.suggest_id }}>{{ p.sku }} {{ p.keyword }}</option>{% endfor %}</select>
+<label style="margin:0;white-space:nowrap"><input type="checkbox" name="replace" style="width:auto"> 교체</label><button class="btn gray">연결</button></form></td>
+<td><form method="post" action="/content/delete"><input type="hidden" name="fid" value="{{ f.id }}"><button class="btn red">삭제</button></form></td></tr>{% endfor %}
+</table></div>{% endif %}
+<form class="card" method="post" action="/content/approve"><h2>📋 상품별 연결 · 등록 현황</h2>
+<table><tr><th>승인</th><th>상품</th><th>가격 · 옵션 · 재고</th><th>상세페이지</th><th>영상</th><th>상태</th><th>오류 원인</th></tr>
+{% for r in rows %}<tr>
+  <td><input type="hidden" name="seen_{{ r.id }}" value="1"><input type="checkbox" name="approve" value="{{ r.id }}" style="width:auto" {{ 'checked' if r.approved }}></td>
+  <td><a href="/content/preview/{{ r.id }}">{{ r.sku }}</a><br>{{ r.coupang_name or r.keyword }}</td>
+  <td>{{ r.sell_price|won }}<br><span class="muted">{{ r.options or '옵션 없음' }}</span><br>재고 <input name="stock_{{ r.id }}" value="{{ r.stock or 0 }}" style="width:70px;padding:3px"></td>
+  <td>{% if r.d_kind == 'images' %}이미지 {{ r.d_files|length }}장{% elif r.d_kind == 'html' %}HTML{% else %}<span class="bad">없음</span>{% endif %}</td>
+  <td>{% if r.video %}<img src="/media/{{ r.video.thumb }}" style="width:54px;border-radius:6px"><br><span class="muted">{{ r.video.duration }}초 · {{ r.video.width }}×{{ r.video.height }} · {{ mb(r.video.size) }}</span>{% else %}<span class="muted">없음</span>{% endif %}</td>
+  <td><b class="{{ 'good' if r.state in ('등록 성공','테스트 통과') else ('bad' if r.state in ('등록 실패','수정 필요') else '') }}">{{ r.state }}</b></td>
+  <td class="muted" style="max-width:280px">{{ (r.issues|join(' · ')) or (r.last_error if r.state=='등록 실패' else '') }}</td>
+</tr>{% else %}<tr><td colspan="7" class="muted">상품이 없어요. [➕ 상품 추가]나 CSV로 먼저 상품을 만드세요.</td></tr>{% endfor %}
+</table><p><button class="btn gray">💾 승인·재고 저장</button></p></form>
+<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <form method="post" action="/content/register"><button class="btn">🚀 승인한 상품 쿠팡 일괄 등록</button></form>
+  <form method="post" action="/content/register"><input type="hidden" name="only" value="failed"><button class="btn dark">🔁 실패한 상품만 다시</button></form>
+  <span class="muted">{{ '' if video_ok else '상품영상: 쿠팡 Open API의 영상 등록 방식을 확인하지 못해 업로드하지 않아요 (보관·미리보기만). WING에서 직접 올려 주세요.' }}</span>
+</div>
+<form class="card" method="post" action="/content/settings"><h2>🌐 공개 이미지 주소 (JPG·PNG 상세용)</h2>
+  <p class="muted">쿠팡은 상세 이미지를 <b>인터넷 주소</b>에서 가져가요. 내 맥에 저장된 파일은 쿠팡이 못 가져가므로, 상세 이미지 파일을 내가 쓰는 이미지 호스팅/서버에 같은 이름으로 올리고 그 주소 앞부분을 적어 주세요 (예: https://내사이트.com/detail).
+  HTML 상세는 안의 사진이 http 주소면 이 설정 없이도 돼요.</p>
+  <div style="display:flex;gap:8px"><input name="public_base" value="{{ pub }}" placeholder="https://…"><button class="btn gray" style="white-space:nowrap">저장</button></div>
+</form>
+{% include '_tools.html' %}
+{% endblock %}

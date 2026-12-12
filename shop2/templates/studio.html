@@ -1,0 +1,228 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #059669;display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap"><div><h2 style="margin:0">🏬 국내 도매 · 배송비 포함 최저가</h2><span class="muted">국내 공급처 상품을 찾아 실제 매입·배송 견적을 비교하세요. 차이나꾹·알리 상품 정보는 그대로 유지합니다.</span></div><div><a class="btn" style="background:#059669" href="/wholesale">🏬 국내 도매처</a> <a class="btn gray" href="/wholesale/compare">🏆 배송비 최저가 비교</a></div></div>
+<!-- v77: 차이나꾹 자주 쓰는 기능: 원래 상품 목록/등록 로직은 변경하지 않음 -->
+<div class="card" id="studio-cg-tools" style="border:1px solid #fecdd3;border-left:5px solid #e11d48;background:#fff;">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div><h2 style="margin:0">🇨🇳 차이나꾹 상품 검색 · 가져오기</h2>
+      <p class="muted" style="margin:5px 0 0">상품 찾기부터 쇼핑몰 저장까지 이 작업실에서 진행해요. 상품 등록·상세 제작은 아래 상품 목록에서 계속하세요.</p></div>
+    <div style="display:flex;gap:7px;flex-wrap:wrap"><a class="btn gray" href="/chinaggook">전체 가져오기 화면</a>
+    <a class="btn gray" href="https://chinaggook.domeggook.com/" target="_blank" rel="noopener" data-noframe="1">↗ 차이나꾹 새 창</a></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px;margin-top:14px">
+    <form id="studio-cg-search" style="background:#fff1f2;padding:14px;border-radius:12px" onsubmit="return studioCgShow('search')">
+      <label for="studio-cg-keyword" style="font-weight:700">① 검색어 찾기</label>
+      <input id="studio-cg-keyword" placeholder="예: 요가복, 필라테스 바지" style="margin:7px 0" required>
+      <button class="btn" style="background:#e11d48" type="submit">🔎 차이나꾹에서 검색 (오른쪽 창)</button>
+    </form>
+    <form id="studio-cg-code-form" style="background:#eff6ff;padding:14px;border-radius:12px" onsubmit="return studioCgShow('code')">
+      <label for="studio-cg-code" style="font-weight:700">② 상품번호 또는 상품 주소</label>
+      <input id="studio-cg-code" placeholder="상품번호 또는 차이나꾹 URL" style="margin:7px 0" required>
+      <button class="btn" style="background:#2563eb" type="submit">📦 상품번호 확인 → 가져오기</button>
+    </form>
+  </div>
+  <div id="studio-cg-drawer" style="display:none;border:1px solid #fecdd3;border-radius:12px;margin-top:13px;overflow:hidden;width:100%">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#fff1f2">
+      <b id="studio-cg-drawer-title">차이나꾹 작업창</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <a class="btn gray" id="studio-cg-open-full" href="/chinaggook" target="_blank" rel="noopener" data-noframe="1">↗ 새 창</a>
+        <button class="btn gray" type="button" onclick="studioResize('studio-cg-frame', this)">⛶ 크게 보기</button>
+        <button class="btn gray" type="button" data-collapse="1" onclick="studioCollapse('studio-cg-frame', this)">− 접기</button>
+        <button class="btn gray" type="button" onclick="document.getElementById('studio-cg-drawer').style.display='none'">✕ 닫기</button>
+      </div>
+    </div>
+    <iframe id="studio-cg-frame" title="차이나꾹 상품 검색 및 가져오기" style="display:block;width:100%;height:320px;max-height:48vh;min-height:0;border:0;background:#fff" loading="lazy"></iframe>
+    <p class="muted" style="padding:0 12px">순서: <b>상품번호 확인 → 차이나꾹에서 상품정보 복사 → 쇼핑몰에 붙여넣기 → 상품 화면에서 상세페이지 제작</b>. 상품번호만 저장하면 임시 상품으로 남아요. 원본 사이트가 막히면 새 창을 이용하세요.</p>
+    <button class="btn gray" type="button" style="margin:0 12px 12px" onclick="location.reload()">↻ 상품 작업실 목록 새로고침</button>
+  </div>
+</div>
+<script>
+function studioResize(id, btn) {
+  const el=document.getElementById(id);
+  const full=el.dataset.expanded==='1';
+  el.dataset.expanded=full?'0':'1';
+  el.style.display='block';
+  el.style.height=full?'320px':'min(75vh,800px)';
+  el.style.maxHeight=full?'48vh':'75vh';
+  btn.textContent=full?'⛶ 크게 보기':'▣ 작게 보기';
+  const c=btn.parentElement.querySelector('button[data-collapse]'); if(c) c.textContent='− 접기';
+}
+function studioCollapse(id, btn) {
+  const el=document.getElementById(id);
+  const closed=el.style.display==='none';
+  el.style.display=closed?'block':'none';
+  btn.textContent=closed?'− 접기':'＋ 펼치기';
+}
+function studioCgShow(kind) {
+  const value = document.getElementById(kind === 'search' ? 'studio-cg-keyword' : 'studio-cg-code').value.trim();
+  if (!value) return false;
+  if (kind === 'search') {   // v104: 차이나꾹은 프로그램 속 작은 창에서 로그인·검색이 막혀요 → 오른쪽 반쪽 진짜 창으로
+    sdHalf(location.origin + '/chinaggook/search?kw=' + encodeURIComponent(value));
+    sdToast('🔎 오른쪽 창에 차이나꾹 검색 결과를 열었어요.<br>마음에 드는 상품은 그 창 오른쪽 아래 <b>[➕ 쇼핑몰로]</b>를 누르세요.');
+    return false;
+  }
+  const params = new URLSearchParams();
+  params.set(kind === 'search' ? 'kw' : 'code', value);
+  params.set('embedded', '1');
+  const url = '/chinaggook?' + params.toString();
+  document.getElementById('studio-cg-frame').src = url;
+  document.getElementById('studio-cg-open-full').href = url;
+  document.getElementById('studio-cg-drawer-title').textContent = kind === 'search' ? '① 차이나꾹 검색어 찾기' : '② 상품 확인 → 정보 가져오기 → 상세페이지';
+  const drawer = document.getElementById('studio-cg-drawer');
+  drawer.style.display = 'block';
+  drawer.scrollIntoView({behavior:'smooth',block:'start'});
+  return false;
+}
+</script>
+
+<!-- v78: AliExpress sourcing is isolated from existing ChinaGGook product and order logic. -->
+<div class="card" id="studio-ali-tools" style="border:1px solid #bfdbfe;border-left:5px solid #2563eb;background:#fff">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <div><h2 style="margin:0">🌐 알리익스프레스 상품 검색 · 가져오기</h2><p class="muted" style="margin:5px 0">차이나꾹과 별개로 알리 상품을 찾아 쇼핑몰에 임시 저장하세요. 실제 가격·배송비·옵션은 알리에서 확인해야 합니다.</p></div>
+    <a class="btn gray" href="https://www.aliexpress.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 알리 홈페이지</a>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:12px;margin-top:12px">
+    <form onsubmit="return studioAliSearch(event)" style="background:#eff6ff;padding:14px;border-radius:12px">
+      <label for="studio-ali-keyword"><b>① 알리 검색어 찾기</b></label>
+      <input id="studio-ali-keyword" placeholder="예: yoga leggings" required style="margin:8px 0">
+      <button class="btn" style="background:#2563eb" type="submit">🔎 알리에서 검색 (오른쪽 창)</button>
+    </form>
+    <form method="post" action="/aliexpress/save-url" style="background:#f0fdf4;padding:14px;border-radius:12px">
+      <label for="studio-ali-url"><b>② 상품 링크 또는 상품번호로 가져오기</b></label>
+      <input id="studio-ali-url" name="url" placeholder="https://www.aliexpress.com/item/… 또는 상품번호" required style="margin:8px 0">
+      <button class="btn" style="background:#16a34a" type="submit">💾 쇼핑몰에 임시 저장 → 상품 화면</button>
+      <p class="muted" style="margin:6px 0 0">상품명·사진·가격을 지어내지 않고 빈 상태로 저장해요. 이후 상품 화면에서 직접 보완하세요.</p>
+    </form>
+  </div>
+  <div id="studio-ali-panel" style="display:none;margin-top:12px;border:1px solid #bfdbfe;border-radius:12px;overflow:hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#eff6ff;padding:10px 12px">
+      <b>알리 검색 결과 · 원본 사이트</b>
+      <span><a id="studio-ali-external" class="btn gray" target="_blank" rel="noopener noreferrer" data-noframe="1">↗ 새 창에서 열기</a>
+      <button class="btn gray" type="button" onclick="studioResize('studio-ali-frame', this)">⛶ 크게 보기</button>
+      <button class="btn gray" type="button" data-collapse="1" onclick="studioCollapse('studio-ali-frame', this)">− 접기</button>
+      <button class="btn gray" type="button" onclick="document.getElementById('studio-ali-panel').style.display='none'">✕ 닫기</button></span>
+    </div>
+    <iframe id="studio-ali-frame" title="알리익스프레스 검색" style="width:100%;height:320px;max-height:48vh;border:0;background:#fff" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <p class="muted" style="padding:0 14px">알리에서 내부 창 표시를 차단할 수 있어요. 그때는 <b>새 창에서 열기</b>로 검색하고, 원하는 상품의 링크를 복사해 위 ②에 붙여넣으세요.</p>
+  </div>
+</div>
+<script>
+function studioAliSearch(e) {
+  e.preventDefault();
+  const q = document.getElementById('studio-ali-keyword').value.trim();
+  if (!q) return false;
+  const url = 'https://www.aliexpress.com/w/wholesale.html?SearchText=' + encodeURIComponent(q);
+  // v104: 알리도 프로그램 속 작은 창에서는 막혀요 → 오른쪽 반쪽 진짜 창으로
+  sdHalf(url);
+  sdToast('🔎 오른쪽 창에 알리 검색 결과를 열었어요. 상품 주소를 복사해서 ② 칸에 붙여 넣으세요.');
+  return false;
+}
+</script>
+
+<div class="card" style="border-left:5px solid #f97316"><h2>🧩 한 화면 작업대 <span class="muted">— 가져오기 → 차이나꾹 구매 → 상세페이지 → 가격 → 쿠팡 등록을 여기서 전부</span></h2>
+  {% if mode == 'test' %}<div class="warn">🧪 테스트 모드 — [쿠팡 등록]은 검사만 하고 보내지 않아요 (키 + 실제 모드에서 임시저장).</div>{% endif %}
+  <div class="grid2" style="gap:12px">
+    <div style="background:#fff1f2;border-radius:10px;padding:12px">
+      <b>① 상품 넣기</b>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <a class="btn" style="background:#e11d48" href="https://chinaggook.domeggook.com/" target="_blank" rel="noopener" data-noframe="1">🇨🇳 차이나꾹에서 고르기</a>
+        <a class="btn gray" href="/chinaggook">붙여넣기로 가져오기</a>
+        <a class="btn gray" href="/domestic">🍎 국내 도매</a>
+        <a class="btn gray" href="/product/new">➕ 직접</a></div>
+      <p class="muted" style="margin:6px 0 0">차이나꾹 상품 정보 창에서 빨간 [➕ 쇼핑몰로] → 여기 목록에 바로 생겨요. 돌아오기 = 오른쪽 위 [🛒 쇼핑몰].</p>
+    </div>
+    <div style="background:#f0fdf4;border-radius:10px;padding:12px">
+      <b>📊 엑셀로 대량 등록</b>
+      <form method="post" action="/excel/import" enctype="multipart/form-data" style="display:flex;gap:6px;align-items:center;margin-top:8px">
+        <input type="file" name="file" accept=".xlsx,.csv" style="width:230px"><button class="btn" style="background:#16a34a">📥 엑셀 올리기</button></form>
+      <p style="margin:6px 0 0"><a href="/excel/template.xlsx" data-noframe="1">📄 빈 양식 받기</a> · <a href="/excel/export.xlsx" data-noframe="1">📤 지금 상품 엑셀로 받기</a></p>
+      <p class="muted" style="margin:4px 0 0">받은 엑셀을 고쳐서 다시 올리면 SKU가 같은 상품은 고치고, SKU가 빈 줄은 새로 만들어요.</p>
+    </div>
+  </div>
+  <div class="kpi" style="margin-top:12px">
+    <div>상세 만들기 <b>{{ cnt['상세 만들기'] }}</b></div><div>정보 채우기 <b>{{ cnt['정보 채우기'] }}</b></div>
+    <div>등록 준비 끝 <b class="good">{{ cnt['등록 준비 끝'] }}</b></div><div>쿠팡 등록됨 <b>{{ cnt['등록됨'] }}</b></div></div>
+</div>
+
+<form method="post" class="card" id="sf">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#fff;padding:8px 0;z-index:5;border-bottom:1px solid #e2e8f0">
+    <label style="font-weight:400"><input type="checkbox" style="width:auto" onclick="document.querySelectorAll('.pk').forEach(x=>x.checked=this.checked)"> 전체</label>
+    <b>체크한 상품 →</b>
+    <button class="btn" type="button" style="background:#2563eb" onclick="cgShotChecked(this)" title="체크한 상품의 차이나꾹 화면을 하나씩 열어 캡처·정보 저장">📸 차이나꾹 자동 캡처</button>
+    <button class="btn" type="button" style="background:#7c3aed" onclick="autoAll(this)" title="캡처(확장 있으면) → 판매가 없으면 추천가 → 상세페이지 자동 제작">⚡ 한 번에 (캡처→가격→상세)</button>
+    <button class="btn dark" formaction="/studio/build">🛠 상세 만들기</button>
+    <button class="btn gray" formaction="/studio/price">💲 추천 가격 넣기</button>
+    <button class="btn gray" formaction="/studio/tags">🔎 검색어 20개</button>
+    <a class="btn" style="background:#16a34a" href="/markets">🛍 다른 쇼핑몰</a>
+    <span style="display:inline-flex;gap:0;align-items:center;border:1px solid #f97316;border-radius:9px;overflow:hidden">
+      <select name="sell_type" style="width:auto;border:0;padding:7px 6px;font-weight:700;color:#c2410c" title="일반 = 내가 배송 · 로켓그로스 = 쿠팡 창고에 넣어 쿠팡이 배송">
+        <option value="일반">📦 일반 등록</option><option value="로켓그로스">🚀 로켓그로스 등록</option></select>
+      <button class="btn" style="border-radius:0" formaction="/studio/register" onclick="const st=this.form.sell_type.value;return confirm('체크한 상품을 쿠팡에 ['+st+'] 등록할까요?\n(임시저장 · 판매 시작은 쿠팡 운영실에서 승인 요청'+(st==='로켓그로스'?'\n로켓그로스는 등록 뒤 WING에서 로켓그로스로 바꾸고 입고 요청':'')+')')">🚀 쿠팡 등록</button></span>
+    <span style="display:inline-flex;align-items:center;gap:4px;border:1px solid #e11d48;border-radius:9px;padding:0 0 0 8px">
+      <span class="muted" style="font-size:12px">옵션당</span><input name="default_qty" type="number" value="10" min="0" style="width:58px;padding:6px;border:0">
+      <button class="btn" style="background:#e11d48;border-radius:0 8px 8px 0" formaction="/buy/add">🛒 대량 구매 목록에 담기</button></span>
+    <button class="btn gray" formaction="/studio/delete" onclick="return confirm('체크한 상품을 지울까요?')">🗑</button>
+    {% if not done %}<span class="muted">처음엔 1개만 체크해서 상세를 만들어 '완성'을 확인하세요 (그 뒤 여러 개 가능)</span>{% endif %}
+  </div>
+  {% if rows %}<table><tr><th></th><th>사진</th><th>상품</th><th>🇨🇳 구매</th><th>판매가 · 이익</th><th>상세페이지</th><th>다음 할 일</th></tr>
+  {% for r in rows %}<tr style="{{ 'background:#f0fdf4' if r.step=='등록 준비 끝' else '' }}">
+    <td><input type="checkbox" class="pk" name="ids" value="{{ r.id }}" style="width:auto"></td>
+    <td>{% if r.thumb %}<img src="{{ r.thumb }}" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:cover;border-radius:8px" loading="lazy" onerror="this.style.display='none'">{% else %}<span class="muted">사진 없음</span>{% endif %}</td>
+    <td><a href="/product/{{ r.id }}"><b>{{ r.coupang_name or r.keyword }}</b></a><div class="muted">{{ r.sku }} · {{ r.category }} · {{ r.supplier or ('차이나꾹' if r.cg_code else '') }}</div>{% if r.cg_code %}<div style="font-family:monospace;font-size:13px">상품번호 <b>{{ r.cg_code }}</b></div>{% endif %}{% if r.sell_type == '로켓그로스' %}<span style="background:#fff7ed;color:#c2410c;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700">🚀 로켓그로스</span>{% elif r.status == '등록됨' %}<span style="background:#f1f5f9;border-radius:6px;padding:0 6px;font-size:12px">📦 일반</span>{% endif %}
+      {% if (r.cg_info or {}).get('risk') and not (r.cg_info or {}).get('risk_ok') %}<span class="bad">⚠️ 브랜드 모방 위험</span>{% endif %}</td>
+    <td>{% if r.buy %}<a class="btn" style="padding:5px 10px;font-size:13px;background:#e11d48" href="{{ r.buy }}" title="차이나꾹·도매처 상품 화면 (구매대행 신청·결제는 거기서 직접)">{{ '🇨🇳 구매' if r.cgurl else '🛒 도매처' }}</a>{% else %}<span class="muted">-</span>{% endif %}
+      <div class="muted">{{ '%g위안'|format(r.cost_cny) if r.cost_cny else (r.cost_krw|won if r.cost_krw else '') }}</div></td>
+    <td>{% if r.sell_price %}<b>{{ r.sell_price|won }}</b>{% if not r.m %}<div class="muted" style="font-size:12px">원가 미확인 · 이익 계산 보류</div>{% endif %}{% if r.m %}<div class="{{ 'good' if r.m['순이익']>0 else 'bad' }}">이익 {{ '{:,}'.format(r.m['순이익']) }}원</div><a href="/calc?pid={{ r.id }}" class="muted" style="font-size:12px">🧮 마진 자세히</a>{% if r.m['순이익']>0 %}<div class="muted" style="font-size:12px">광고 손익분기 ROAS {{ (r.sell_price / r.m['순이익'] * 100)|round|int }}%</div>{% endif %}{% endif %}
+      {% else %}{% if r.cost_cny or r.cost_krw %}<span class="muted">추천 {{ r.best['판매가']|won }}</span>{% else %}<span class="muted">원가 미확인 · 추천가 보류</span>{% endif %}{% endif %}</td>
+    <td>{% if r.detail_status %}<span class="{{ 'good' if r.detail_status=='완성' else 'bad' }}">{{ r.detail_status }}</span> <a href="/product/{{ r.id }}/detail" target="_blank" data-noframe="1">보기</a>{% else %}<span class="muted">아직</span>{% endif %}</td>
+    <td><b class="{{ 'good' if r.step in ('등록 준비 끝','등록됨') }}">{{ r.step }}</b>
+      {% if r.step == '정보 채우기' %}<div class="muted" style="font-size:12px">{{ r.miss[:2]|join(' · ') }}</div>{% endif %}
+      {% if r.seller_product_id %}<div><a href="/coupang/ops/{{ r.seller_product_id }}">쿠팡 운영 →</a></div>{% endif %}</td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">아직 상품이 없어요. 위 ① 또는 엑셀로 넣으세요.</p>{% endif %}
+</form>
+<script>
+(function () { let s0 = null;
+  setInterval(async () => { try { const j = await (await fetch('/api/products/stamp')).json();
+    if (s0 === null) { s0 = j.stamp; return; }
+    if (j.stamp !== s0 && !document.activeElement.matches('input,textarea,select') && !document.querySelector('.pk:checked')) location.reload(); } catch (e) {} }, 4000); })();
+</script>
+<script>
+async function autoAll(btn) {
+  const ids = [...document.querySelectorAll('.pk:checked')].map(x => x.value);
+  if (!ids.length) { sdToast('상품을 체크해 주세요'); return; }
+  if (!confirm(ids.length + '개 상품을 한 번에 처리할까요?\n① 차이나꾹 화면 캡처(확장 프로그램이 있으면) → ② 판매가 없으면 추천가 → ③ 상세페이지 자동 제작\n(개당 20~40초 · 그동안 크롬을 건드리지 마세요)')) return;
+  btn.disabled = true; let noext = false;
+  for (let i = 0; i < ids.length && !noext; i++) {
+    btn.textContent = '⚡ ① 캡처 ' + (i + 1) + '/' + ids.length;
+    try { const j = await (await fetch('/api/product/' + ids[i] + '/cg-url')).json();
+      if (j.ok) { const r = await sdCgShot(j.url); if (r.noext) noext = true; } } catch (e) {}
+  }
+  btn.textContent = '⚡ ②③ 가격·상세 만드는 중…';
+  const fd = new FormData(); ids.forEach(x => fd.append('ids', x));
+  // 작업이 멈추면 무한히 '만드는 중' 상태로 남지 않도록 제한시간과 버튼 복구.
+  const ctl = new AbortController();
+  const timeout = setTimeout(() => ctl.abort(), Math.max(120000, ids.length * 150000));
+  try {
+    const r = await fetch('/studio/auto', {method: 'POST', body: fd, signal: ctl.signal});
+    if (r.ok && r.url && !r.url.endsWith('/studio/auto')) { location.href = r.url; return; }
+    location.href = '/studio?msg=' + encodeURIComponent('⚡ 처리 중 문제가 생겼어요 (' + r.status + '). 상품을 하나만 체크해서 다시 해 보거나 📜 작업 기록을 확인해 주세요.');
+  } catch (e) { location.href = '/studio?msg=' + encodeURIComponent('⚡ 작업 중지 또는 연결 문제: ' + e + ' — 상품별 상세페이지 상태를 확인해 주세요.'); }
+  finally { clearTimeout(timeout); btn.disabled = false; btn.textContent = '⚡ 한 번에 (캡처→가격→상세)'; }
+}
+async function cgShotChecked(btn) {
+  const ids = [...document.querySelectorAll('.pk:checked')].map(x => x.value);
+  if (!ids.length) { sdToast('캡처할 상품을 체크해 주세요'); return; }
+  if (!confirm(ids.length + '개 상품의 차이나꾹 화면을 하나씩 열어 캡처할까요? (개당 10~20초 · 그동안 크롬을 건드리지 마세요)')) return;
+  btn.disabled = true; let ok = 0, bad = [];
+  for (let i = 0; i < ids.length; i++) {
+    btn.textContent = '📸 ' + (i + 1) + '/' + ids.length + ' 캡처 중…';
+    const j = await (await fetch('/api/product/' + ids[i] + '/cg-url')).json();
+    if (!j.ok) { bad.push(ids[i] + ': ' + j.message); continue; }
+    const r = await sdCgShot(j.url);
+    if (r.ok) ok++; else { bad.push(ids[i] + ': ' + r.message); if (r.noext) break; }
+  }
+  btn.disabled = false; btn.textContent = '📸 차이나꾹 자동 캡처';
+  alert('캡처 저장 ' + ok + '개' + (bad.length ? '\n안 된 것 ' + bad.length + '개:\n' + bad.slice(0, 5).join('\n') : ''));
+  location.reload();
+}
+</script>
+{% endblock %}

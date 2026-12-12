@@ -1,0 +1,67 @@
+{% extends 'base.html' %}{% block body %}
+<div class="card" style="border-left:5px solid #f97316;max-width:760px"><h2>🧮 쿠팡 마진 계산기 <span class="muted">— 숫자만 넣으면 바로 계산 (저장 안 됨)</span></h2>
+  {% if prods %}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff7ed;border-radius:10px;padding:10px 12px;margin:0 0 12px">
+    <b>📦 내 상품으로 계산:</b><select style="max-width:420px" onchange="if(this.value) location.href='/calc?pid='+this.value"><option value="">상품 고르기 → 자동으로 채워요</option>
+      {% for p in prods %}<option value="{{ p.id }}" {{ 'selected' if cur and cur.id == p.id }}>{{ p.sku }} · {{ (p.coupang_name or p.keyword)[:36] }}{{ ' (가격 없음)' if not (p.cost_cny or p.cost_krw) }}</option>{% endfor %}</select>
+    {% if cur %}<a href="/product/{{ cur.id }}">상품 화면 →</a>{% endif %}</div>{% endif %}
+  {% for w in warn or [] %}<div class="warn" style="margin:0 0 8px">⚠️ {{ w }}</div>{% endfor %}
+  <div class="grid2">
+    <div><label>판매가격 (원)</label><input id="price" type="number" value="{{ q.price or 19900 }}"></div>
+    <div><label>제품비 (원) <span class="muted">· 위안이면 오른쪽에</span></label><input id="cost" type="number" value="{{ q.cost if q.cost is defined and q.cost != '' else 5000 }}"></div>
+    <div><label>제품비 (위안 ¥) <span class="muted">· 넣으면 원으로 바꿔 줌</span></label><input id="cny" type="number" step="0.1" value="{{ q.cny or '' }}" placeholder="예: 25"></div>
+    <div><label>환율 (원/위안)</label><input id="rate" type="number" value="{{ rate }}"></div>
+    <div><label>중국 국제배송비 (원)</label><input id="intl" type="number" value="{{ q.intl if q.intl is defined and q.intl != '' else 2193 }}"></div>
+    <div><label>쿠팡 판매수수료 (%)</label><input id="fee" type="number" step="0.1" value="{{ q.fee or 12 }}"></div>
+    <div><label>로켓그로스 물류비 (원)</label><input id="rg" type="number" value="{{ q.rg if q.rg is defined and q.rg != '' else 2500 }}"></div>
+  </div>
+  <details style="margin-top:10px" {{ 'open' if q.more }}><summary style="cursor:pointer;font-weight:700">➕ 추가로 빼야 할 것 (구매대행 수수료 · 통관비 · 세금 · 입고 운송비)</summary>
+    <div class="grid2" style="margin-top:6px">
+      <div><label>구매대행 수수료 (제품비의 %)</label><input id="agent" type="number" step="0.1" value="{{ q.agent or 0 }}"></div>
+      <div><label>통관비 · 관세 · 수입 부가세 (원)</label><input id="duty" type="number" value="{{ q.duty or 0 }}"></div>
+      <div><label>로켓그로스 입고 운송비 (개당 원)</label><input id="inbound" type="number" value="{{ q.inbound or 0 }}"></div>
+      <div><label>기타 (포장·광고 등, 원)</label><input id="etc" type="number" value="{{ q.etc or 0 }}"></div>
+    </div></details>
+
+  <table style="margin-top:14px;font-size:15px" id="out"></table>
+  <div id="verdict" style="margin-top:10px;font-weight:700"></div>
+  <div class="muted" style="margin-top:6px" id="be"></div>
+  <div class="warn" style="margin-top:12px">아직 <b>확정 순이익이 아니에요.</b> 10개 주문하기 전에 쿠팡 WING에서 실제 로켓그로스 요금을 확인하세요:
+    <b>정산 → 로켓그로스 정산현황 → 로켓그로스 수수료 &amp; 비용 가이드</b>. 판매수수료는 카테고리마다 달라요.
+    <a href="https://wing.coupang.com/" data-newwin="1" target="_blank" rel="noopener">WING 열기 ↗</a></div>
+</div>
+<script>
+const $ = id => Number(document.getElementById(id).value || 0);
+const won = n => (n < 0 ? '-' : '') + Math.round(Math.abs(n)).toLocaleString('ko-KR') + '원';
+function calc() {
+  const price = $('price'), cny = $('cny'), rate = $('rate');
+  const cost = cny > 0 ? Math.round(cny * rate) : $('cost');
+  if (cny > 0) document.getElementById('cost').value = cost;
+  const intl = $('intl'), feeP = $('fee'), fee = Math.round(price * feeP / 100), rg = $('rg');
+  const agent = Math.round(cost * $('agent') / 100), duty = $('duty'), inbound = $('inbound'), etc = $('etc');
+  const rows = [['판매가격', price, false], ['제품비' + (cny > 0 ? ` (¥${cny} × ${rate})` : ''), cost, true], ['중국 국제배송비', intl, true],
+                [`쿠팡 판매수수료 ${feeP}%`, fee, true], ['로켓그로스 물류비', rg, true]];
+  if (agent) rows.push([`구매대행 수수료 ${$('agent')}%`, agent, true]);
+  if (duty) rows.push(['통관비 · 세금', duty, true]);
+  if (inbound) rows.push(['로켓그로스 입고 운송비', inbound, true]);
+  if (etc) rows.push(['기타', etc, true]);
+  const spend = rows.filter(r => r[2]).reduce((a, r) => a + r[1], 0);
+  const profit = price - spend, pct = price ? profit / price * 100 : 0;
+  let h = '<tr><th>항목</th><th style="text-align:right">개당 금액</th></tr>';
+  rows.forEach(r => h += `<tr><td>${r[0]}</td><td style="text-align:right">${r[2] ? won(-r[1]) : won(r[1])}</td></tr>`);
+  h += `<tr style="background:${profit > 0 ? '#f0fdf4' : '#fef2f2'}"><td><b>예상 이익</b></td><td style="text-align:right"><b>${won(profit)}</b></td></tr>`;
+  h += `<tr style="background:${profit > 0 ? '#f0fdf4' : '#fef2f2'}"><td><b>예상 마진율</b></td><td style="text-align:right"><b>${pct.toFixed(1)}%</b></td></tr>`;
+  h += `<tr><td>10개 팔면 예상 이익</td><td style="text-align:right">${won(profit * 10)}</td></tr>`;
+  document.getElementById('out').innerHTML = h;
+  const v = document.getElementById('verdict');
+  v.textContent = profit <= 0 ? `⛔ ${won(price)}에 팔면 손해예요.` : pct < 15 ? `⚠️ 이익은 남지만 마진이 얇아요 (${pct.toFixed(1)}%). 반품·광고 몇 번이면 사라질 수 있어요.`
+    : `✅ ${won(price)}에 팔면 로켓그로스를 써도 이익이 남을 가능성이 있어요.`;
+  v.style.color = profit <= 0 ? '#dc2626' : pct < 15 ? '#b45309' : '#16a34a';
+  // 손익분기 판매가: 가격 × (1 − 수수료%) = 고정비
+  const fixed = spend - fee, k = 1 - feeP / 100;
+  const be = k > 0 ? Math.ceil(fixed / k / 100) * 100 : 0, t30 = k - 0.3 > 0 ? Math.ceil(fixed / (k - 0.3) / 100) * 100 : 0;
+  document.getElementById('be').textContent = `손익분기 판매가 ≈ ${won(be)} · 마진 30% 남기려면 ≈ ${won(t30)}`;
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', calc));
+calc();
+</script>
+{% endblock %}

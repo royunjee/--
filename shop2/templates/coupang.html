@@ -1,0 +1,74 @@
+{% extends 'base.html' %}{% block body %}{% set cp_tab = '/coupang' %}{% include '_cptabs.html' %}
+<div class="card"><h2>🛒 쿠팡 연결 <span class="muted">— 쿠팡에 필요한 정보를 쓰고, 올린 상품을 관리하는 곳</span></h2>
+  <div class="kpi">
+    <div>연결 {% if has_key %}<b class="good">키 있음</b>{% else %}<b class="bad">키 없음</b>{% endif %}<span class="muted">업체코드 {{ vendor or '-' }}</span></div>
+    <div>모드 <b>{{ '실제' if mode=='live' else '테스트' }}</b><span class="muted">{{ '임시저장으로 보냄' if mode=='live' else '보내지 않고 검사만' }}</span></div>
+    <div>등록 준비 끝 <b>{{ ready }}</b><span class="muted">상품</span></div>
+    <div>쿠팡에 올라감 <b>{{ regs|length }}</b><span class="muted">상품</span></div>
+  </div>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <a class="btn dark" href="https://wing.coupang.com/" target="_blank" rel="noopener">🛒 WING 열기 ↗</a>
+    <a class="btn gray" href="/chinaggook">🇨🇳 차이나꾹 가져오기</a>
+    <a class="btn gray" href="/content">📦 콘텐츠 등록 관리실</a>
+    <a class="btn gray" href="#keys">🔐 키 넣기</a></p>
+  {% if s.get('sales_stopped') %}<div class="warn">⛔ 판매중지 상태 — 자동 등록을 하지 않아요.</div>{% endif %}
+</div>
+{% include '_tools.html' %}
+<form method="post" action="/coupang/settings" class="card"><h2>📝 쿠팡 등록 정보 <span class="muted">(한 번 적어 두면 모든 상품 등록에 자동으로 들어가요)</span></h2>
+  <div class="grid">{% for k, (lab, dv) in labels.items() %}<div><label>{{ lab }}</label><input name="{{ k }}" value="{{ s.get(k, dv) }}"></div>{% endfor %}</div>
+  {% if not s.get('cp_brand') %}<div class="warn">브랜드가 비어 있어요 — 2026-08-01부터 쿠팡 API 등록에 브랜드·품번이 필수라 실제 등록이 막혀요. 자체 브랜드명을 적어 주세요 (다른 회사 브랜드 금지).</div>{% endif %}
+  <p class="muted">품번은 자동으로 「앞글자 + 상품코드-옵션번호」(예: {{ s.get('cp_model_prefix','') }}Y-001-1). 상품정보고시의 제조국은 '중국'으로 들어가요.</p>
+  <h2 style="margin-top:18px">⚙️ 등록 방식</h2>
+  <div class="grid">
+    <div><label>모드</label><select name="mode"><option value="test" {{ 'selected' if mode!='live' }}>테스트 (보내지 않음)</option><option value="live" {{ 'selected' if s.get('mode')=='live' }}>실제 (임시저장으로 등록)</option></select></div>
+    <div><label>WING 로그인 ID (vendorUserId)</label><input name="wing_id" value="{{ s.get('wing_id','') }}"></div>
+    <div><label>카테고리 코드 (비우면 쿠팡 추천)</label><input name="category_code" value="{{ s.get('category_code') or '' }}"></div>
+  </div>
+  <label><input type="checkbox" name="sales_stopped" style="width:auto" {{ 'checked' if s.get('sales_stopped') }}> ⛔ 판매중지 상태 (켜면 자동 등록 안 함)</label>
+  <h2 style="margin-top:18px">비용 (가정 — 실제 값으로 고치세요)</h2>
+  <div class="grid">{% for k, v in costs.items() %}<div><label>{{ {'rate':'환율 (원/위안)','agent_pct':'대행 수수료 %','intl_per_kg':'국제배송 원/kg','intl_min':'최소 국제배송비','duty_pct':'관세율 %','import_vat_pct':'수입 부가세 %','domestic_krw':'국내 물류비 (개당)','packing_krw':'포장비','fee_pct':'쿠팡 수수료 %','return_krw':'반품 충당 (개당)','ad_krw':'광고비 (개당)','vat_mode':'판매 부가세 빼기 (0/1)','target_profit':'목표 순이익 (개당)'}.get(k,k) }}</label><input name="cost_{{ k }}" value="{{ v }}"></div>{% endfor %}</div>
+  <label>상세페이지 하단 안내문 (줄마다 한 항목)</label><textarea name="notice" rows="3">{{ notice }}</textarea>
+  <p><button class="btn">💾 저장</button></p>
+</form>
+<div class="card"><h2>📦 올린 상품 관리 — 상세 · 가격 · 배송일</h2>
+  {% if regs %}<table><tr><th>SKU</th><th>상품</th><th>쿠팡 상품ID</th><th>옵션ID</th><th>판매가</th><th>상세</th><th></th></tr>
+  {% for p in regs %}<tr><td>{{ p.sku }}</td><td>{{ p.coupang_name[:30] or p.keyword }}</td><td>{{ p.seller_product_id }}</td><td>{{ p.vendor_item_ids|length }}개</td>
+    <td>{{ p.sell_price|won }}</td><td><a href="/product/{{ p.id }}/detail" target="_blank">보기</a></td>
+    <td><a class="btn gray" style="padding:5px 9px;font-size:13px" href="/product/{{ p.id }}">💲 가격 · 📅 배송일</a></td></tr>{% endfor %}</table>
+  {% else %}<p class="muted">아직 쿠팡에 올린 상품이 없어요. 상품 화면에서 [🚀 쿠팡 등록] (실제 모드 + 키) 후 여기에 나와요.</p>{% endif %}
+  <p class="muted">가격 바꾸기: 상품 화면의 💲 가격 제안에서 [이 가격으로] + '쿠팡에도' 체크. 배송일(출고 소요일) 바꾸기: 상품 화면 🛒 쿠팡 운영. 둘 다 키가 있어야 쿠팡에 보내요.</p>
+</div>
+<div class="card"><h2>🚀 로켓그로스 현황 · 🧾 주문</h2>
+  <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn gray" onclick="load('/coupang/rg')">🚀 로켓창고 재고 보기</button>
+    <button class="btn gray" onclick="load('/coupang/orders?days=7')">🧾 최근 7일 주문</button></p>
+  <div id="out" class="muted">{{ '키를 넣어야 조회돼요 (읽기 전용).' if not has_key else '버튼을 누르면 쿠팡에서 바로 읽어 와요 (읽기 전용).' }}</div>
+</div>
+<script>
+async function load(u){const o=document.getElementById('out');o.textContent='불러오는 중…';
+ try{const j=await (await fetch(u)).json(); if(!j.ok){o.innerHTML='<span class="bad">⛔ '+(j.error||'실패').replace(/</g,'&lt;')+'</span>';return}
+ const d=j.data||[]; if(!d.length){o.textContent='결과 0건';return}
+ const ks=Object.keys(d[0]); o.innerHTML='<table><tr>'+ks.map(k=>'<th>'+k+'</th>').join('')+'</tr>'+d.map(r=>'<tr>'+ks.map(k=>'<td>'+String(r[k]??'').replace(/</g,'&lt;')+'</td>').join('')+'</tr>').join('')+'</table>';
+ }catch(e){o.textContent='프로그램 응답 없음'}}
+</script>
+<div class="card"><h2>🔧 옵션ID로 직접 <span class="muted">(옵션ID는 쿠팡 승인 후 생김)</span></h2>
+  <form method="post" action="/coupang/price" class="grid"><div><label>옵션ID (vendorItemId)</label><input name="vid"></div><div><label>새 판매가</label><input name="price"></div><div><label>&nbsp;</label><button class="btn gray">가격 바꾸기</button></div></form>
+  <form method="get" action="/coupang/inventory" class="grid"><div><label>옵션ID</label><input name="vid"></div><div><label>&nbsp;</label><button class="btn gray">재고 조회</button></div></form>
+</div>
+<div class="card" id="keys"><p><a class="btn" href="/settings/keys#key-coupang">⚙️ API 키는 설정에서 관리하기</a> <a class="btn gray" href="https://wing.coupang.com/" target="_blank" rel="noopener noreferrer" data-noframe="1">쿠팡 키 발급 (WING) ↗</a> <a class="btn gray" href="https://developers.coupang.com/ko/faq/where-can-i-issue-check-api-keyaccesskey-secretkey" target="_blank" rel="noopener noreferrer" data-noframe="1">공식 안내 ↗</a></p><h2>🔐 쿠팡 WING Open API 키 <span class="muted">(구독료 없음)</span></h2>
+  <p>현재: {% if has_key %}<span class="good">키 저장됨</span> · 업체코드 {{ vendor }}{% else %}<span class="bad">키 없음</span> → 테스트 모드{% endif %} · 모드 <b>{{ '실제' if mode=='live' else '테스트' }}</b></p>
+  <p class="muted">키 입력 및 변경은 <a href="/settings/keys#key-coupang">설정 → API·연동 키 관리</a>에서 한 번에 해 주세요.</p>
+  <form method="post" action="/coupang/test"><button class="btn">🔍 연결 테스트 (내 상품 목록 조회)</button></form>
+</div>
+<form method="post" action="/ai/settings" class="card"><h2>🤖 상세페이지 문구 · 디자인</h2>
+  <label><input type="checkbox" name="use_gemini" style="width:auto" {{ 'checked' if ai.use_gemini }}> Gemini(무료)로 상품마다 컨셉·헤드카피·포인트 문장 만들기 — 꺼 두면 기본 문구</label>
+  <p class="muted">키: {{ '✅ 저장됨' if gem_key else '없음' }} · 오늘 {{ gem_today }}/{{ ai.daily_max }}번 사용. <b>결제를 연결하지 않은</b> Google AI Studio 무료 키를 쓰세요 (결제가 연결된 키는 요금이 나올 수 있어요).
+  숫자·치수·효능·과장 표현이 들어간 문장은 자동으로 버려요.</p>
+  <div class="grid">
+    <div><label>Gemini 키</label><a class="btn gray" href="/settings/keys#key-gemini">⚙️ 설정에서 Gemini API 키 관리</a></div>
+    <div><label>하루 최대 호출 수</label><input name="daily_max" value="{{ ai.daily_max }}"></div>
+    <div><label>기본 디자인 (일괄 제작에 사용)</label><select name="theme">{% for k, t in themes.items() %}<option value="{{ k }}" {{ 'selected' if ai.theme==k }}>{{ t['이름'] }}</option>{% endfor %}</select></div>
+  </div>
+  <p class="muted">배경 제거(rembg): {{ '✅ 설치됨' if rembg else '설치 안 됨 → 터미널에서 한 번: ~/ShopAuto/.venv/bin/pip install "rembg[cpu]" (무료 · 처음 사용할 때 모델 약 170MB 내려받음)' }}</p>
+  <p><button class="btn">💾 저장</button></p>
+</form>
+{% endblock %}
