@@ -1,16 +1,13 @@
-# Render.com 에 한 번에 올리는 설정 (Blueprint). 저장 공간(/data)이 있어야 상품·설정이 남아요.
+# Render.com 무료 버전 (카드 없이). 단점: 15분 안 쓰면 잠들어요(처음 열 때 1분쯤 걸림).
+# 서버가 다시 켜지면 저장한 상품·설정·키가 지워질 수 있어요. 유료로 바꾸려면 plan: starter + disk(/data) 를 넣으세요.
 services:
   - type: web
     name: shop-ai
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     branch: main
     healthCheckPath: /healthz
-    disk:
-      name: shop-data
-      mountPath: /data
-      sizeGB: 2
     envVars:
       - key: SHOP_PASSWORD
         sync: false
