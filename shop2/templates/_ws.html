@@ -36,5 +36,6 @@ body{overflow-x:hidden}
 .ws-tag{display:inline-block;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#f1f5f9;color:#475569}
 .ws-tag.red{background:#fee2e2;color:#b91c1c}.ws-tag.green{background:#dcfce7;color:#15803d}.ws-tag.blue{background:#dbeafe;color:#1d4ed8}.ws-tag.amber{background:#fef3c7;color:#92400e}
 @media (max-width:900px){.ws{grid-template-columns:1fr}.ws-side{display:flex;flex-wrap:wrap;gap:4px;padding:10px}.ws-side .brand,.ws-side .sep{display:none}.ws-side a{padding:8px 10px;font-size:13px}.ws-grid{grid-template-columns:1fr}.ws-main{padding:16px}}
+@media (max-width:760px){.ws-side{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:8px}.ws-side::-webkit-scrollbar{display:none}.ws-side a{flex:0 0 auto;white-space:nowrap;margin:0}.ws-main{padding:12px;overflow-wrap:anywhere}.ws-kpis{grid-template-columns:1fr 1fr}}
 @media print{.ws-side,header,.no-print{display:none!important}.ws{display:block;margin:0}.ws-main{padding:0;background:#fff}}
 </style>
