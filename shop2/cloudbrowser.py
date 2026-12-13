@@ -170,7 +170,30 @@ class CloudBrowser:
 
     # ── 켜기 · 끄기
     def running(self):
-        return bool(self.proc and self.proc.poll() is None and self.cdp and self.cdp.alive)
+        return bool(self.cdp and self.cdp.alive and (self.proc is None or self.proc.poll() is None))
+
+    def _connect(self, port_file):
+        port, path = port_file.read_text().splitlines()[:2]
+        return CDP(f'ws://127.0.0.1:{port.strip()}{path.strip()}', self._event)
+
+    @staticmethod
+    def _kill_stale(prof):
+        """프로그램을 다시 켜는 사이 남아 있던 예전 원격 크롬 끄기 (이 프로그램 전용 프로필을 쓰는 크롬만)."""
+        try:
+            if os.name == 'nt':
+                ps = ("Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | Where-Object { $_.CommandLine -like '*" + str(prof).replace("'", "''")
+                      + "*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+                subprocess.run(['powershell', '-NoProfile', '-Command', ps], timeout=30, capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            else:
+                subprocess.run(['pkill', '-f', '--', f'--user-data-dir={prof}'], timeout=10, capture_output=True)
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(1.5)
+        for n in ('SingletonLock', 'SingletonSocket', 'SingletonCookie', 'lockfile', 'DevToolsActivePort'):
+            try:
+                (prof / n).unlink()
+            except OSError:
+                pass
 
     def start(self):
         with self.lock:
@@ -179,30 +202,29 @@ class CloudBrowser:
             self.stop()
             chrome = find_chrome()
             if not chrome:
-                raise RuntimeError('서버에 크롬(Chromium)이 없어요')
+                raise RuntimeError('크롬을 찾지 못했어요 → 구글 크롬을 설치해 주세요')
             prof = profile_dir() / 'profile'
             prof.mkdir(parents=True, exist_ok=True)
-            (prof / 'DevToolsActivePort').unlink(missing_ok=True)
-            w, h, _m = VIEWS[self.view]
-            args = [chrome, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={prof}', '--no-first-run', '--no-default-browser-check',
-                    '--disable-dev-shm-usage', '--disable-gpu', '--disable-extensions', '--disable-background-networking', '--disable-sync',
-                    '--renderer-process-limit=2', '--disable-features=Translate,MediaRouter', '--lang=ko-KR', '--hide-scrollbars',
-                    '--js-flags=--max-old-space-size=256', f'--window-size={w},{h}', 'about:blank']
-            if sys.platform.startswith('linux') and hasattr(os, 'geteuid') and os.geteuid() == 0:
-                args.insert(1, '--no-sandbox')
-            self.proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             port_file = prof / 'DevToolsActivePort'
-            for _ in range(150):
-                if port_file.exists() and len(port_file.read_text().splitlines()) >= 2:
-                    break
-                if self.proc.poll() is not None:
-                    raise RuntimeError('크롬을 켜지 못했어요')
-                time.sleep(0.1)
-            else:
-                self.stop()
-                raise RuntimeError('크롬이 시간 안에 켜지지 않았어요')
-            port, path = port_file.read_text().splitlines()[:2]
-            self.cdp = CDP(f'ws://127.0.0.1:{port.strip()}{path.strip()}', self._event)
+            if port_file.exists():   # 예전에 띄운 원격 크롬이 아직 살아 있으면 그대로 다시 연결
+                try:
+                    self.cdp = self._connect(port_file)
+                except Exception:  # noqa: BLE001
+                    self.cdp = None
+                    port_file.unlink(missing_ok=True)
+            if not self.cdp:
+                for attempt in range(2):
+                    self._launch(chrome, prof)
+                    err = self._wait_port(port_file)
+                    if not err:
+                        break
+                    if attempt == 0:   # 남아 있던 예전 크롬이 프로필을 잡고 있으면 끄고 한 번 더
+                        self.proc = None
+                        self._kill_stale(prof)
+                        continue
+                    self.stop()
+                    raise RuntimeError(err)
+                self.cdp = self._connect(port_file)
             self.cdp.send('Target.setDiscoverTargets', {'discover': True})
             try:   # 사이트에서 내려받은 파일(Gemini 이미지 등)은 서버 폴더로
                 self.cdp.send('Browser.setDownloadBehavior', {'behavior': 'allow', 'downloadPath': str(downloads_dir()), 'eventsEnabled': True})
@@ -213,8 +235,40 @@ class CloudBrowser:
             self._attach(tid)
             self.last = time.time()
 
+    def _launch(self, chrome, prof):
+        w, h, _m = VIEWS[self.view]
+        args = [chrome, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={prof}', '--no-first-run', '--no-default-browser-check',
+                '--disable-dev-shm-usage', '--disable-gpu', '--disable-extensions', '--disable-background-networking', '--disable-sync',
+                '--renderer-process-limit=2', '--disable-features=Translate,MediaRouter', '--lang=ko-KR', '--hide-scrollbars',
+                '--js-flags=--max-old-space-size=256', f'--window-size={w},{h}', 'about:blank']
+        if sys.platform.startswith('linux') and hasattr(os, 'geteuid') and os.geteuid() == 0:
+            args.insert(1, '--no-sandbox')
+        self._log = open(profile_dir() / 'chrome.log', 'w', encoding='utf-8', errors='replace')
+        self.proc = subprocess.Popen(args, stdout=self._log, stderr=self._log, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+
+    def _wait_port(self, port_file):
+        for _ in range(200):
+            if port_file.exists() and len(port_file.read_text().splitlines()) >= 2:
+                return ''
+            if self.proc.poll() is not None:
+                time.sleep(0.3)
+                if port_file.exists() and len(port_file.read_text().splitlines()) >= 2:
+                    return ''
+                try:
+                    tail = [ln for ln in (profile_dir() / 'chrome.log').read_text(encoding='utf-8', errors='replace').splitlines() if ln.strip()][-1:]
+                except OSError:
+                    tail = []
+                return '크롬을 켜지 못했어요' + (f" ({tail[0][:160]})" if tail else '')
+            time.sleep(0.1)
+        return '크롬이 시간 안에 켜지지 않았어요'
+
     def stop(self):
         with self.lock:
+            if self.cdp and self.proc is None:   # 다시 연결한 예전 크롬
+                try:
+                    self.cdp.send('Browser.close', timeout=5)
+                except Exception:  # noqa: BLE001
+                    pass
             if self.cdp:
                 self.cdp.close()
             if self.proc and self.proc.poll() is None:

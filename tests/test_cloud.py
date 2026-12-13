@@ -202,3 +202,21 @@ def test_update_button(server, monkeypatch, tmp_path):  # noqa: F811
     assert (tmp_path / 'shop2' / 'web.py').read_text() == '# new'
     assert not (tmp_path / 'shop2.sqlite3').exists() and not (tmp_path / 'media').exists()
     monkeypatch.setenv('SHOP_SERVER', '1')
+
+
+def test_leftover_chrome_is_reused_or_replaced(browser):
+    """프로그램을 다시 켰을 때 예전 원격 크롬이 남아 있어도 켜져야 함 (사장님 PC에서 '크롬을 켜지 못했어요')."""
+    b1, _u, _p = browser
+    b1.start()
+    old = b1.proc
+    b1.cdp.close()            # 프로그램만 꺼지고 크롬은 남은 상황
+    b2 = cb.CloudBrowser()
+    b2.start()                # ① 남은 크롬에 다시 연결
+    assert b2.running() and b2.proc is None
+    b2.cdp.close()
+    (cb.profile_dir() / 'profile' / 'DevToolsActivePort').unlink()   # ② 연결 정보까지 없어진 경우 → 남은 크롬 끄고 새로
+    b3 = cb.CloudBrowser()
+    b3.start()
+    assert b3.running() and b3.proc is not None
+    assert old.wait(10) is not None   # 예전 크롬은 꺼짐
+    b3.stop()
