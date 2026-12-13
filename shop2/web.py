@@ -4838,10 +4838,14 @@ async def agent_settings_save(request: Request):
     s = ag.settings(c)
     if f.get('provider') in ag.PROVIDERS:
         s['provider'] = f.get('provider')
-    for k in ('claude_model', 'openai_model', 'gemini_model', 'canva_template'):
+    for k in ('claude_model', 'openai_model', 'gemini_model', 'ollama_model', 'canva_template'):
         if f.get(k) is not None:
             s[k] = str(f.get(k)).strip()[:200]
     s['pc_control'] = f.get('pc_control') == 'on'
+    if f.get('ollama_model') is not None:          # 무료 AI 칸이 있는 화면에서 저장할 때만 바꿈
+        s['ollama_screen'] = f.get('ollama_screen') == 'on'
+        if str(f.get('ollama_ctx') or '').isdigit():
+            s['ollama_ctx'] = max(4096, min(int(f.get('ollama_ctx')), 131072))
     for k in ('max_steps', 'daily_max'):
         if str(f.get(k) or '').isdigit():
             s[k] = max(1, min(int(f.get(k)), 5000))
