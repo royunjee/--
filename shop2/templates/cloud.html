@@ -20,10 +20,10 @@
 <main class="ws-main">
   <div class="ws-eyebrow">Cloud Browser</div>
   <div class="ws-title">☁️ 원격 화면</div>
-  <p class="ws-sub">인터넷 서버 안에서 도는 크롬이에요. <b>화면을 톡 누르면 그 자리를 클릭</b>하고, 아래 칸에 글자를 넣으면 입력돼요. 쿠팡 WING·스마트스토어 로그인은 여기서 사장님이 직접 해 두면, <a href="/agent">🤖 AI 작업</a>에서 AI가 같은 크롬으로 일해요. 휴대폰·PC를 꺼도 서버에서 계속돼요.</p>
+  <p class="ws-sub">프로그램이 따로 띄운 크롬이에요 (인터넷 서버에서도, 내 PC에서도 · 크롬 확장 필요 없음). <b>화면을 톡 누르면 그 자리를 클릭</b>하고, 아래 칸에 글자를 넣으면 입력돼요. 쿠팡 WING·스마트스토어 로그인은 여기서 사장님이 직접 해 두면, <a href="/agent">🤖 AI 작업</a>에서 AI가 같은 크롬으로 일해요. 휴대폰·PC를 꺼도 서버에서 계속돼요.</p>
   {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
-  {% if not enabled %}<div class="ws-note" style="background:#fef3c7;color:#92400e;margin-bottom:12px">이 기능은 <b>인터넷 서버</b>에서 켜져요. 지금 내 PC에서는 <a href="/agent">🤖 AI 작업</a> 화면의 크롬 확장으로 사장님 크롬을 조종하면 돼요.</div>
-  {% elif not chrome %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">서버에 크롬이 없어요. Dockerfile 로 올린 서버라면 자동으로 들어 있어요.</div>{% endif %}
+  {% if not enabled %}<div class="ws-note" style="background:#fef3c7;color:#92400e;margin-bottom:12px">원격 화면이 꺼져 있어요 (SHOP_CLOUD_BROWSER=0).</div>
+  {% elif not chrome %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">크롬을 못 찾았어요. 구글 크롬을 설치해 주세요 (https://www.google.com/chrome).</div>{% endif %}
   <div id="dlg" class="cl-dlg"></div>
   <div class="cl-bar">
     <button id="bBack" title="뒤로">◀</button><button id="bFwd" title="앞으로">▶</button><button id="bReload" title="새로고침">⟳</button>

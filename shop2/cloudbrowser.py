@@ -39,7 +39,8 @@ IDLE_SEC = 15 * 60
 
 
 def enabled():
-    return os.environ.get('SHOP_SERVER') == '1' or os.environ.get('SHOP_CLOUD_BROWSER') == '1'
+    """v120: 인터넷 서버·내 PC 모두 기본으로 켜짐 (끄려면 SHOP_CLOUD_BROWSER=0)."""
+    return os.environ.get('SHOP_CLOUD_BROWSER', '1') != '0'
 
 
 def profile_dir():
@@ -92,7 +93,10 @@ class CDP:
     """크롬 원격 조종 연결 하나 (응답은 id로, 사건은 콜백으로)."""
 
     def __init__(self, ws_url, on_event):
-        import websocket
+        try:
+            import websocket
+        except ImportError:
+            raise RuntimeError('부품(websocket-client)이 없어요 → 설치 파일(쇼핑몰_윈도우_실행 / 쇼핑몰_통합실행)을 한 번 다시 실행해 주세요') from None
         self.ws = websocket.create_connection(ws_url, timeout=30, suppress_origin=True, enable_multithread=True)
         self.n = 0
         self.wait = {}

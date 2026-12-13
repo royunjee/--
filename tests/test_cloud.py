@@ -91,7 +91,7 @@ def test_web_routes(server, monkeypatch):  # noqa: F811
     import requests
     url = server[0]
     monkeypatch.delenv('SHOP_SERVER', raising=False)
-    monkeypatch.delenv('SHOP_CLOUD_BROWSER', raising=False)
+    monkeypatch.setenv('SHOP_CLOUD_BROWSER', '0')
     assert '원격 화면' in requests.get(url + '/cloud').text
     assert requests.post(url + '/cloud/api/act', json={'act': 'start'}).status_code == 400
     monkeypatch.setenv('SHOP_CLOUD_BROWSER', '1')
@@ -127,7 +127,7 @@ def test_agent_keeps_running_after_disconnect(server, monkeypatch, tmp_path):  #
     assert '끝났어요' in body and 'event: done' in body
     j = requests.get(f'{url}/api/agent/chats/{cid}').json()
     assert j['running'] is False and any('끝났어요' in (v.get('text') or '') for v in j['view'])
-    assert not any(n.startswith('cloud_') for n in seen['tools'])   # 내 PC 모드에선 클라우드 도구 없음
+    assert any(n.startswith('cloud_') for n in seen['tools'])   # v120: 내 PC에서도 원격 화면 도구
 
 
 def test_imspeed_tool_and_server_tools(server, monkeypatch):  # noqa: F811

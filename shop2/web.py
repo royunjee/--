@@ -5761,7 +5761,7 @@ def _cb_guard(request):
     if not _local(request):
         return JSONResponse({'error': '이 PC 또는 로그인한 서버에서만 쓸 수 있어요'}, 403)
     if not cb.enabled():
-        return JSONResponse({'error': '클라우드 크롬은 인터넷 서버에서 켜져요 (내 PC에서는 AI 작업 화면의 크롬 확장을 쓰세요). 내 PC에서도 쓰려면 SHOP_CLOUD_BROWSER=1'}, 400)
+        return JSONResponse({'error': '원격 화면이 꺼져 있어요 (SHOP_CLOUD_BROWSER=0)'}, 400)
     return None
 
 

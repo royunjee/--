@@ -849,6 +849,8 @@ def run(c, chat_id, text):
         system += '\n\n[인터넷 서버에서 실행 중] 사장님 PC 크롬·화면 도구(browser_*, pc_*) 대신 서버 안의 클라우드 크롬(cloud_*)을 쓴다. browser_* 라고 적힌 안내는 모두 cloud_* 로 바꿔서 한다.'
     if cloudbrowser.enabled():
         system += CLOUD_RULES
+        if os.environ.get('SHOP_SERVER') != '1':
+            system += '\n[내 PC에서 실행 중] 웹사이트 작업은 cloud_*(프로그램이 따로 띄운 크롬 · 크롬 확장 필요 없음)를 기본으로 쓴다. 사장님이 "내 크롬 탭에서"라고 할 때만 browser_*(크롬 확장 필요).'
     else:
         tools = [t for t in tools if not t['name'].startswith('cloud_')]
     STOP['flag'] = False

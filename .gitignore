@@ -5,3 +5,4 @@ __pycache__/
 products.json
 products.broken-*.json
 *.tmp
+cloudbrowser/

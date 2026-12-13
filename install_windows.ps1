@@ -9,7 +9,7 @@ $URL  = 'http://127.0.0.1:8600'
 function Say($t) { Write-Host $t }
 function Up { try { Invoke-WebRequest $URL -UseBasicParsing -TimeoutSec 2 | Out-Null; $true } catch { $false } }
 Say ''
-Say '🛒 쇼핑몰 자동화 (v118) 윈도우 설치를 시작해요. 창을 닫지 마세요.'
+Say '🛒 쇼핑몰 자동화 (v120) 윈도우 설치를 시작해요. 창을 닫지 마세요.'
 Get-ChildItem -Path $src -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
 Say '① 파이썬 찾기'
@@ -115,6 +115,7 @@ if (Up) {
   Say ''
   Say "✅ 완료! 주소: $URL"
   Say '   - 바탕화면 [쇼핑몰켜기] = 사이트 열기 · 윈도우를 켜면 자동으로 켜져요'
+  Say '   - ☁️ 원격 화면: 프로그램이 크롬을 따로 띄워 AI가 조종해요 (확장 설치 없이). 쿠팡 WING·스마트스토어 로그인은 거기서 한 번만'
   Say "   - 크롬 확장: chrome://extensions → 개발자 모드 → [압축해제된 확장 프로그램 로드] → $app\chrome_extension"
   Say '   - 이 PC는 iMac과 따로예요 (상품·설정이 새로 시작). 쿠팡 키는 [🛒 쿠팡 연결]에서 다시 넣어요.'
 } else {
