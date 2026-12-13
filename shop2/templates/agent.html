@@ -77,6 +77,15 @@ body.shop-embedded .ag-msgs{padding:10px}body.shop-embedded .ag-badge{font-size:
       <div><label>GPT 모델</label><input name="openai_model" value="{{ s.openai_model }}"><label>OpenAI API 키 {{ '(저장됨)' if st['keys']['openai'] }}</label><input name="key_openai" type="password" placeholder="sk-… (바꿀 때만)" autocomplete="off"></div>
       <div><label>Gemini 모델</label><input name="gemini_model" value="{{ s.gemini_model }}"><label>Gemini API 키 {{ '(저장됨)' if st['keys']['gemini'] }}</label><input name="key_gemini" type="password" placeholder="(바꿀 때만)" autocomplete="off"></div>
     </div>
+    <div style="margin:12px 0;padding:12px 14px;border:2px solid #16a34a;border-radius:12px;background:#f0fdf4">
+      <b style="color:#166534">💚 내 PC 무료 AI (Ollama · 키·토큰 0원) {{ '— 켜져 있음 ✅' if st['keys']['ollama'] else '— 꺼져 있음 (Ollama 설치·실행 필요)' }}</b>
+      <div class="grid" style="margin-top:8px">
+        <div><label>무료 AI 모델</label><input name="ollama_model" value="{{ s.ollama_model }}"></div>
+        <div><label>기억 길이 (클수록 정확, 느림)</label><input name="ollama_ctx" value="{{ s.ollama_ctx }}"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 0 0"><input type="checkbox" name="ollama_screen" {{ 'checked' if s.ollama_screen }} style="width:auto"> 무료 AI에게 화면 조작(크롬·PC)도 맡기기 — 자주 틀릴 수 있어요. 끄면 프로그램 기능(상품·상세·등록 준비)만 정확하게 해요.</label>
+      <p class="muted" style="margin:6px 0 0">처음 한 번: ollama.com 에서 Ollama 설치 → 프로그램 폴더의 <b>무료AI_설치.bat</b> 더블클릭(모델 약 5GB 받기). 추천 모델: qwen3:8b (RTX 5060 등 그래픽 메모리 8GB에 맞음).</p>
+    </div>
     <div style="margin:12px 0;padding:12px 14px;border:2px solid #f97316;border-radius:12px;background:#fff7ed">
       <label style="display:flex;gap:8px;align-items:center;font-size:15px;color:#9a3412;margin:0"><input type="checkbox" name="pc_control" {{ 'checked' if s.pc_control }} style="width:auto"> 🖥 PC 전체 자동 조작 허용 (AI가 화면을 보고 마우스·키보드를 직접 움직여요)</label>
       <p class="muted" style="margin:6px 0 0">영상 편집기(캡컷 등)·엑셀·폴더처럼 크롬 밖 프로그램도 다뤄요. 조작 중에는 마우스를 만지지 마세요. <b>비상 정지: 마우스를 화면 귀퉁이로 확 밀기</b> 또는 [■ 멈추기]. 결제·삭제·보내기 버튼은 승인 후에만. PC가 꺼져 있거나 화면이 잠겨 있으면 동작하지 않아요.</p>
@@ -87,7 +96,16 @@ body.shop-embedded .ag-msgs{padding:10px}body.shop-embedded .ag-badge{font-size:
     <button class="ws-btn pri">저장</button>
   </form>
 
-  {% if not st['keys'][st.provider] %}
+  {% if st.provider == 'ollama' and not st['keys']['ollama'] %}
+  <div style="background:#f0fdf4;border:2px solid #16a34a;border-radius:14px;padding:16px;margin-bottom:14px">
+    <div style="font-size:18px;font-weight:800;color:#166534;margin-bottom:8px">💚 내 PC 무료 AI가 아직 꺼져 있어요</div>
+    <ol style="margin:0;padding-left:20px;font-size:15px;color:#166534">
+      <li><a href="https://ollama.com/download" target="_blank" rel="noopener">ollama.com/download</a> 에서 Windows용 Ollama 설치 (무료)</li>
+      <li>프로그램 폴더의 <b>무료AI_설치.bat</b> 더블클릭 → 모델 받기 (처음 한 번, 약 5GB)</li>
+      <li>이 화면 새로고침 → 위 표시가 '켜져 있음 ✅'이 되면 아래 채팅에 할 일을 쓰세요</li>
+    </ol>
+  </div>
+  {% elif not st['keys'][st.provider] %}
   <form method="post" action="/agent/quickkey" style="background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:16px;margin-bottom:14px">
     <div style="font-size:18px;font-weight:800;color:#92400e;margin-bottom:8px">🔑 AI 키를 여기에 붙여 넣고 [저장]만 누르세요</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input name="key" type="password" autocomplete="off" placeholder="구글 Gemini 키 붙여넣기 (Ctrl+V)" style="flex:1 1 260px;font-size:16px;padding:12px" required>

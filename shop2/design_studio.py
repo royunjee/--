@@ -536,6 +536,15 @@ def vision_copy(provider, key, model, paths, memo='', post=requests.post):
         if r.status_code >= 400:
             raise RuntimeError(f'Claude 오류 {r.status_code}: {r.text[:300]}')
         out = ''.join(b.get('text', '') for b in r.json().get('content') or [])
+    elif provider == 'ollama':   # v121 내 PC 무료 AI: 사진을 볼 수 있는 모델일 때만 (아니면 규칙 분석으로 넘어감)
+        from . import agent as _ag
+        if not any(v in model.lower() for v in _ag.OLLAMA_VISION):
+            raise ValueError(f'무료 AI 모델 {model}은 사진을 볼 수 없어요 (사진용: qwen2.5vl:7b 등)')
+        r = post(_ag.OLLAMA['url'] + '/api/chat', json={'model': model, 'stream': False, 'options': {'num_ctx': 8192, 'temperature': 0.2},
+                 'messages': [{'role': 'user', 'content': text, 'images': imgs}]}, timeout=600)
+        if r.status_code >= 400:
+            raise RuntimeError(f'무료 AI 오류 {r.status_code}: {r.text[:300]}')
+        out = re.sub(r'<think>.*?</think>', '', (r.json().get('message') or {}).get('content') or '', flags=re.S)
     else:
         body = {'contents': [{'role': 'user', 'parts': [{'text': text}] + [{'inlineData': {'mimeType': 'image/jpeg', 'data': b}} for b in imgs]}]}
         r = post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent', json=body, headers={'x-goog-api-key': key}, timeout=180)

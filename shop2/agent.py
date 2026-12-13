@@ -32,17 +32,45 @@ PROVIDERS = {
     'claude': {'이름': 'Claude (Anthropic)', 'service': 'shop-anthropic', 'key': 'ANTHROPIC_API_KEY', 'conn': 'claude'},
     'openai': {'이름': 'GPT (OpenAI)', 'service': 'shop-openai', 'key': 'OPENAI_API_KEY', 'conn': 'openai'},
     'gemini': {'이름': 'Gemini (Google)', 'service': 'shop-gemini', 'key': 'GEMINI_API_KEY', 'conn': 'gemini'},
+    'ollama': {'이름': '내 PC 무료 AI (Ollama · 토큰 0원)', 'service': None, 'key': None, 'conn': 'ollama', 'local': True},
 }
 DEFAULTS = {'pc_control': False, 'provider': 'gemini', 'claude_model': 'claude-opus-5-5', 'openai_model': 'gpt-4.1', 'gemini_model': 'gemini-2.5-flash',
+            'ollama_model': 'qwen3:8b', 'ollama_ctx': 16384, 'ollama_screen': False,
             'max_steps': 40, 'daily_max': 400, 'canva_template': ''}
+# v121: 내 PC 무료 AI (Ollama). 인터넷 AI 회사로 아무것도 보내지 않고, 키·토큰 요금이 없음.
+OLLAMA = {'url': (os.environ.get('SHOP_OLLAMA_URL') or 'http://127.0.0.1:11434').rstrip('/'), 'ctx': 16384, '_seen': (0.0, None)}
+OLLAMA_VISION = ('vl', 'llava', 'gemma3', 'minicpm-v', 'moondream', 'vision')   # 사진을 볼 수 있는 모델 이름 조각
+OLLAMA_HELP = ('내 PC 무료 AI(Ollama)가 꺼져 있거나 설치되지 않았어요. ① ollama.com 에서 Ollama 설치 → ② 프로그램 폴더의 '
+               '[무료AI_설치.bat] 더블클릭 (모델 받기 · 처음 한 번, 약 5GB) → ③ 이 화면 새로고침.')
 IMG_EXT = ('.jpg', '.jpeg', '.png')
 KEEP_SHOTS = 2          # AI에게 다시 보내는 최근 화면 캡처 수 (비용 절약)
 _lock = threading.Lock()
 
 
+def ollama_models(force=False):
+    """켜져 있는 Ollama의 모델 이름 목록. 꺼져 있으면 None. 화면이 느려지지 않게 10초 동안 기억."""
+    t, seen = OLLAMA['_seen']
+    if not force and time.time() - t < 10:
+        return seen
+    try:
+        r = GET['fn'](OLLAMA['url'] + '/api/tags', timeout=1.5)
+        seen = [m.get('name', '') for m in (r.json().get('models') or [])] if r.status_code == 200 else None
+    except Exception:  # noqa: BLE001
+        seen = None
+    OLLAMA['_seen'] = (time.time(), seen)
+    return seen
+
+
+def _has_model(names, model):
+    want = model if ':' in model else model + ':latest'
+    return any(n == model or n == want for n in (names or []))
+
+
 def _key(provider):
     import keystore
     p = PROVIDERS[provider]
+    if p.get('local'):
+        return 'ollama' if ollama_models() is not None else ''
     return keystore.get(p['service'], p['key'])
 
 
@@ -493,7 +521,52 @@ def call_gemini(key, model, system, msgs, tools):
     return {'text': '\n'.join(p['text'] for p in parts if p.get('text') and not p.get('thought')).strip(), 'calls': calls, 'raw': parts}
 
 
-CALLERS = {'claude': call_claude, 'openai': call_openai, 'gemini': call_gemini}
+def call_ollama(key, model, system, msgs, tools):
+    """내 PC Ollama의 기본 대화 주소(/api/chat). 문맥 길이(num_ctx)를 넉넉히 줘서 긴 도구 목록이 잘리지 않게 함."""
+    vision = any(v in model.lower() for v in OLLAMA_VISION)
+    out, keep, imgs = [{'role': 'system', 'content': system}], _recent_image_ids(msgs), []
+    for i, m in enumerate(msgs):
+        if m['role'] != 'tool' and imgs:
+            out.append({'role': 'user', 'content': '(방금 도구가 찍은 화면 캡처)', 'images': imgs})
+            imgs = []
+        if m['role'] == 'user':
+            out.append({'role': 'user', 'content': m['content']})
+        elif m['role'] == 'assistant':
+            o = {'role': 'assistant', 'content': m.get('content') or ''}
+            if m.get('tool_calls'):
+                o['tool_calls'] = [{'function': {'name': t['name'], 'arguments': t.get('args') or {}}} for t in m['tool_calls']]
+            out.append(o)
+        else:
+            out.append({'role': 'tool', 'tool_name': m.get('name', ''), 'content': m['content']})
+            if i in keep and vision and m.get('image'):
+                imgs.append(m['image'])
+    if imgs:
+        out.append({'role': 'user', 'content': '(방금 도구가 찍은 화면 캡처)', 'images': imgs})
+    body = {'model': model, 'messages': out, 'stream': False, 'tools': [{'type': 'function', 'function': t} for t in tools],
+            'options': {'num_ctx': int(OLLAMA.get('ctx') or 16384), 'temperature': 0.2}, 'keep_alive': '30m'}
+    if model.lower().startswith('qwen3'):
+        body['think'] = False          # 생각 과정을 길게 쓰지 않게 → 빠르고 덜 헤맴
+    try:
+        j = _post(OLLAMA['url'] + '/api/chat', body, {'Content-Type': 'application/json'}, timeout=600)
+    except requests.exceptions.ConnectionError:
+        raise RuntimeError(OLLAMA_HELP) from None
+    msg = j.get('message') or {}
+    calls = []
+    for t in msg.get('tool_calls') or []:
+        f = t.get('function') or {}
+        args = f.get('arguments') or {}
+        if isinstance(args, str):
+            try:
+                args = json.loads(args or '{}')
+            except ValueError:
+                args = {}
+        if f.get('name'):
+            calls.append({'id': t.get('id') or 'call_' + uuid.uuid4().hex[:10], 'name': f['name'], 'args': args if isinstance(args, dict) else {}})
+    text = re.sub(r'<think>.*?</think>', '', msg.get('content') or '', flags=re.S).strip()
+    return {'text': text, 'calls': calls}
+
+
+CALLERS = {'claude': call_claude, 'openai': call_openai, 'gemini': call_gemini, 'ollama': call_ollama}
 
 
 # ─────────────────────────────────────────── 파일 위치 검사
@@ -850,15 +923,31 @@ def run(c, chat_id, text):
     prov = s['provider'] if s['provider'] in PROVIDERS else 'claude'
     key = _key(prov)
     if not key:
-        yield 'error', {'error': f"{PROVIDERS[prov]['이름']} API 키가 없어요 → 이 화면 오른쪽 위 [⚙️ AI 설정]에서 넣어 주세요."}
+        yield 'error', {'error': OLLAMA_HELP if prov == 'ollama' else f"{PROVIDERS[prov]['이름']} API 키가 없어요 → 이 화면 오른쪽 위 [⚙️ AI 설정]에서 넣어 주세요."}
         return
     model = s.get(prov + '_model') or DEFAULTS[prov + '_model']
+    if prov == 'ollama':
+        names = ollama_models(force=True)
+        if names is None:
+            yield 'error', {'error': OLLAMA_HELP}
+            return
+        if not _has_model(names, model):
+            yield 'error', {'error': f"내 PC에 '{model}' 모델이 아직 없어요. 프로그램 폴더의 [무료AI_설치.bat]을 실행하거나, 명령창에 ollama pull {model} 을 입력해 주세요."
+                                     + (f" (지금 있는 모델: {', '.join(names)})" if names else '')}
+            return
+        OLLAMA['ctx'] = max(4096, min(int(s.get('ollama_ctx') or 16384), 131072))
     ch['messages'].append({'role': 'user', 'content': text})
     if ch['title'] == '새 작업':
         ch['title'] = text[:30]
     save_chat(ch)
     system = system_prompt(c)
     tools = [t for t in TOOLS if s.get('pc_control') or not t['name'].startswith('pc_')]
+    if prov == 'ollama' and not s.get('ollama_screen'):
+        # 작은 무료 AI는 화면을 보고 누르는 일에서 자주 틀림 → 기본은 프로그램 기능(정해진 작업)만. 틀릴 일이 적고 토큰 0원.
+        tools = [t for t in tools if not t['name'].startswith(('browser_', 'pc_', 'cloud_'))]
+        system += ('\n\n[내 PC 무료 AI 모드] 화면 조작 도구는 꺼져 있다. 프로그램 기능 도구로만 일한다. 웹사이트를 직접 눌러야 하는 일은 '
+                   '하지 말고 "이 일은 화면 조작이 필요해요. [⚙️ AI 설정]에서 Gemini·Claude로 바꾸거나 무료 AI 화면 조작을 켜 주세요"라고 안내한다. '
+                   '도구 결과에 없는 숫자·상품명·가격은 절대 지어내지 않는다. 한국어로 짧게 답한다.')
     from . import cloudbrowser
     if os.environ.get('SHOP_SERVER') == '1':   # 인터넷 서버엔 사장님 크롬·화면이 없음 → 서버 안 클라우드 크롬을 씀
         tools = [t for t in tools if not t['name'].startswith(('browser_', 'pc_'))]
