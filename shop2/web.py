@@ -5833,3 +5833,24 @@ def cloud_act(request: Request, j: dict):
     except Exception as e:  # noqa: BLE001
         return JSONResponse({'error': str(e)[:300]}, 500)
     return JSONResponse(dict(B.info(), ok=True))
+
+
+def imspeed_for_agent(c, kind):
+    """AI 도구: 구매 목록 → 아이엠스피드 엑셀(.xls)을 서버에 저장하고 경로를 돌려줌 (원격 화면에서 올림)."""
+    recv = (db.get_setting(c, 'imspeed_v106', {}) or {}).get('recv') or {}
+    items = _ims_items(c, _buy_rows(c))
+    if not items:
+        return {'error': '🛒 구매 목록이 비었어요. 먼저 구매 목록에 상품·수량을 넣어 주세요.'}
+    head, rows, probs = ims.build_rows(items, recv, kind)
+    if probs:
+        return {'error': '엑셀을 못 만들었어요 → ' + ' · '.join(probs[:6]), 'fix': '/buy#imspeed 화면에서 빠진 칸을 채워 주세요'}
+    data = ims.to_xls(head, rows, ims.NOTE_BUY if kind == 'buy' else ims.NOTE_SHIP)
+    d = Path(MEDIA) / 'imspeed'
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / f"imspeed_{kind}_{rows[0][1]}.xls"
+    f.write_bytes(data)
+    db.log(c, 'info', '아이엠스피드 엑셀', f"AI 작업용 {len(rows)}줄 · 신청번호 {rows[0][1]}")
+    return {'ok': True, 'file': str(f.resolve()), 'rows': len(rows), 'order_no': rows[0][1], 'kind': '구매대행' if kind == 'buy' else '배송대행'}
+
+
+ag.HOOKS['imspeed_xls'] = imspeed_for_agent

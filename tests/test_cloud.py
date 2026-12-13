@@ -128,3 +128,15 @@ def test_agent_keeps_running_after_disconnect(server, monkeypatch, tmp_path):  #
     j = requests.get(f'{url}/api/agent/chats/{cid}').json()
     assert j['running'] is False and any('끝났어요' in (v.get('text') or '') for v in j['view'])
     assert not any(n.startswith('cloud_') for n in seen['tools'])   # 내 PC 모드에선 클라우드 도구 없음
+
+
+def test_imspeed_tool_and_server_tools(server, monkeypatch):  # noqa: F811
+    url, web = server
+    c = web.conn()
+    r = web.ag.run_program_tool(c, 'make_imspeed_xls', {'kind': 'buy'}, {})
+    assert r.get('error') or r.get('file', '').endswith('.xls')
+    names = [t['name'] for t in web.ag.TOOLS]
+    assert 'make_imspeed_xls' in names and 'cloud_upload' in names
+    assert '판매요청' in web.ag.CLOUD_RULES and '아이엠스피드' in web.ag.CLOUD_RULES
+    monkeypatch.setenv('SHOP_CLOUD_BROWSER', '1')
+    assert any('downloads' in str(d) for d in web.ag.downloads_dirs())

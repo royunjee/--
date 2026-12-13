@@ -48,6 +48,16 @@ def profile_dir():
     return d
 
 
+def downloads_dir():
+    d = profile_dir() / 'downloads'
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+SELLER_SITES = re.compile(r'wing\.coupang|smartstore|esmplus|11st\.co\.kr|imspeed|ohou', re.I)
+SELLER_RISKY = re.compile(r'저장|등록|판매|승인|신청|완료|확정|수정\s*완료|반영', re.I)
+
+
 def find_chrome():
     from .detail import find_chrome as f
     return f() or shutil.which('google-chrome') or shutil.which('chromium')
@@ -190,6 +200,10 @@ class CloudBrowser:
             port, path = port_file.read_text().splitlines()[:2]
             self.cdp = CDP(f'ws://127.0.0.1:{port.strip()}{path.strip()}', self._event)
             self.cdp.send('Target.setDiscoverTargets', {'discover': True})
+            try:   # 사이트에서 내려받은 파일(Gemini 이미지 등)은 서버 폴더로
+                self.cdp.send('Browser.setDownloadBehavior', {'behavior': 'allow', 'downloadPath': str(downloads_dir()), 'eventsEnabled': True})
+            except RuntimeError:
+                pass
             pages = [t for t in self.cdp.send('Target.getTargets')['targetInfos'] if t['type'] == 'page']
             tid = pages[0]['targetId'] if pages else self.cdp.send('Target.createTarget', {'url': 'about:blank'})['targetId']
             self._attach(tid)
@@ -514,7 +528,9 @@ def agent_act(name, a, approved=(), files_resolver=None):
             a = dict(a, x=hit['x'], y=hit['y'])
         el = B.element_at(a.get('x'), a.get('y')) or {}
         label = (el.get('text') or str(a.get('text') or a.get('what') or '')).strip()[:80]
-        if (RISKY.search(label) or RISKY.search(str(a.get('what') or ''))) and label not in approved:
+        seller = bool(SELLER_SITES.search(B.info().get('url') or ''))
+        risky = RISKY.search(label) or RISKY.search(str(a.get('what') or '')) or (seller and el.get('tag') in ('button', 'a', 'input') and SELLER_RISKY.search(label))
+        if risky and label not in approved:
             return {'ok': False, 'needs_approval': True, 'label': label or str(a.get('what') or '버튼')}
         B.click(a['x'], a['y'], 2 if a.get('double') else 1)
         return {'ok': True, 'clicked': label, 'used_approval': label if label in approved else None, **B.info(), 'image': _shot_b64()}

@@ -264,6 +264,8 @@ TOOLS = [
     {'name': 'pc_open', 'description': '웹 주소·파일·폴더 열기, 또는 프로그램 이름으로 실행(윈도우 시작 메뉴 검색). 예: 캡컷, 엑셀, C:\\Users\\사장님\\Desktop',
      'parameters': _obj({'target': S}, ['target'])},
     {'name': 'pc_wait', 'description': '몇 초 기다린 뒤 화면 캡처 (영상 내보내기·프로그램 로딩).', 'parameters': _obj({'seconds': N}, ['seconds'])},
+    {'name': 'make_imspeed_xls', 'description': "구매 목록(🛒 구매 목록 화면)으로 아이엠스피드 [엑셀등록]용 .xls 파일을 만들고 서버 경로를 돌려줌 (cloud_upload 로 올림). kind: buy(구매대행)·ship(배송대행).",
+     'parameters': _obj({'kind': S})},
     # ---- ☁️ 클라우드 브라우저 (인터넷 서버 안의 크롬 · 사장님 PC 꺼져도 됨)
     {'name': 'cloud_open', 'description': '서버 클라우드 크롬에서 주소 열기 (검색어를 넣으면 구글 검색). 결과 화면이 같이 옴.', 'parameters': _obj({'url': S}, ['url'])},
     {'name': 'cloud_screenshot', 'description': '클라우드 크롬 지금 화면 보기. 좌표는 이 화면 기준.', 'parameters': _obj()},
@@ -292,7 +294,7 @@ LABELS = {
     'browser_upload': '📤 파일 올리기', 'browser_wait': '⏳ 기다리기', 'browser_close': '✖️ 탭 닫기',
     'pc_screenshot': '🖥 PC 화면 보기', 'pc_click': '🖱 PC 클릭', 'pc_type': '⌨️ PC 입력', 'pc_key': '⌨️ PC 키', 'pc_scroll': '↕️ PC 스크롤',
     'pc_drag': '✋ PC 끌어놓기', 'pc_open': '📂 PC 열기', 'pc_wait': '⏳ PC 기다리기',
-    'cloud_open': '☁️ 클라우드 크롬 열기', 'cloud_screenshot': '☁️ 화면 보기', 'cloud_read': '☁️ 페이지 읽기', 'cloud_click': '☁️ 클릭',
+    'make_imspeed_xls': '📄 아이엠스피드 엑셀 만들기', 'cloud_open': '☁️ 클라우드 크롬 열기', 'cloud_screenshot': '☁️ 화면 보기', 'cloud_read': '☁️ 페이지 읽기', 'cloud_click': '☁️ 클릭',
     'cloud_type': '☁️ 입력', 'cloud_key': '☁️ 키', 'cloud_scroll': '☁️ 스크롤', 'cloud_back': '☁️ 뒤로', 'cloud_tabs': '☁️ 탭 목록',
     'cloud_switch_tab': '☁️ 탭 바꾸기', 'cloud_dialog': '☁️ 확인창', 'cloud_upload': '☁️ 파일 올리기', 'cloud_wait': '☁️ 기다리기',
 }
@@ -311,10 +313,18 @@ PC_RULES = '''[PC 전체 조작 — 켜져 있음] pc_* 도구로 사장님 PC �
 CLOUD_RULES = '''
 
 [☁️ 클라우드 크롬 — cloud_*] 인터넷 서버 안에서 도는 크롬. 사장님 휴대폰·PC가 꺼져 있어도 작업이 이어진다. 사장님은 [☁️ 원격 화면] 메뉴에서 같은 화면을 보고 직접 누를 수 있다.
-- 로그인이 필요한 사이트(쿠팡 WING·스마트스토어 등)는 로그인 화면이 나오면 멈추고 "☁️ 원격 화면에서 로그인해 주세요" 라고 말한다. 비밀번호·카드·통관부호 칸은 절대 입력하지 않는다.
+- 로그인이 필요한 사이트는 로그인 화면이 나오면 멈추고 "☁️ 원격 화면에서 로그인해 주세요" 라고 말한다. 비밀번호·카드·통관부호 칸은 절대 입력하지 않는다. 보안문자·본인인증도 사장님이 한다.
 - 먼저 cloud_read 로 버튼 글자·좌표를 확인하고 cloud_click(text 또는 x,y). 조작 뒤 오는 화면으로 결과를 확인하고 다음 단계.
-- 결제·구매·주문·등록 요청·삭제·보내기 버튼은 승인 카드가 뜨면 답변을 마치고 기다린다. 승인 뒤 같은 버튼을 다시 누른다.
-- 수집은 공개된 화면에서 사람이 보는 만큼만 (대량 자동 수집 금지). 같은 동작이 3번 실패하면 멈추고 화면 상태를 설명한다.
+- 결제·구매·주문·신청·판매요청·등록·저장(판매자센터) 버튼은 승인 카드가 뜨면 답변을 마치고 기다린다. 승인 뒤 같은 버튼을 다시 누른다.
+- 같은 동작이 3번 실패하면 멈추고 화면 상태를 설명한다. 수집은 공개 화면에서 사람이 보는 만큼만.
+
+[판매자 API 키가 없을 때 — 원격 화면으로 직접 등록] coupang_register·market_register 가 키 없음(테스트)이면 판매자센터 화면을 cloud_* 로 채운다:
+ · 쿠팡: https://wing.coupang.com → 상품관리 → 상품 등록. 상품명·카테고리·옵션·가격·재고·대표이미지(cloud_upload)·상세(get_detail_files 이미지 cloud_upload)·고시정보 → 마지막 [판매요청]은 승인 후.
+ · 네이버 스마트스토어: https://sell.smartstore.naver.com → 상품관리 → 상품 등록 → 같은 순서 → [저장하기]는 승인 후.
+ · 지마켓·옥션: https://www.esmplus.com → 상품등록 → 같은 순서 → [등록]은 승인 후.
+ · 칸을 다 채우면 cloud_screenshot 으로 확인하고 사장님께 빠진 칸을 한 줄로 알려 준다. 판매가는 프로그램에 저장된 값만 쓴다(지어내지 않음).
+[아이엠스피드] make_imspeed_xls 로 엑셀 생성 → 구글에서 '아이엠스피드' 검색해 공식 사이트 로그인 화면(사장님 로그인) → 구매대행/배송대행 [엑셀등록] 화면에서 cloud_upload → 화면에 나온 줄 수·금액을 사장님께 보여 주고 [신청]은 승인 후.
+[Gemini 웹으로 상세 이미지] Gemini API 키가 없으면 https://gemini.google.com (사장님 구글 로그인) → prepare_canva_images 경로를 cloud_upload → 상세 이미지 요청 → 결과 이미지 [다운로드] → list_downloads → attach_detail_images 로 상품에 연결.
 '''
 
 
@@ -481,6 +491,9 @@ def downloads_dirs():
     ds = [Path(os.environ['SHOP_DOWNLOADS'])] if os.environ.get('SHOP_DOWNLOADS') else []
     home = Path.home()
     ds += [home / 'Downloads', home / '다운로드', home / 'OneDrive' / 'Downloads']
+    from . import cloudbrowser
+    if cloudbrowser.enabled():   # 클라우드 크롬에서 내려받은 파일
+        ds.insert(0, cloudbrowser.downloads_dir())
     return [d for d in ds if d.is_dir()]
 
 
@@ -630,6 +643,8 @@ def run_program_tool(c, name, a, ch):
             saved.append({'file': row['stored'], 'w': row['width'], 'h': row['height']})
         db.log(c, 'INFO', 'agent', f'캔바 상세 {len(saved)}장 연결', p['sku'])
         return {'ok': True, 'images': saved, 'preview': f"/content/preview/{p['id']}"}
+    if name == 'make_imspeed_xls':
+        return HOOKS['imspeed_xls'](c, 'ship' if a.get('kind') == 'ship' else 'buy')
     if name == 'get_detail_files':
         from . import content
         p = _p(c, a['product_id'])
@@ -830,8 +845,8 @@ def run(c, chat_id, text):
     tools = [t for t in TOOLS if s.get('pc_control') or not t['name'].startswith('pc_')]
     from . import cloudbrowser
     if os.environ.get('SHOP_SERVER') == '1':   # 인터넷 서버엔 사장님 크롬·화면이 없음 → 서버 안 클라우드 크롬을 씀
-        tools = [t for t in tools if not t['name'].startswith(('browser_', 'pc_', 'prepare_canva', 'list_downloads', 'attach_detail'))]
-        system += '\n\n[인터넷 서버에서 실행 중] 사장님 PC 크롬·화면 도구(browser_*, pc_*) 대신 서버 안의 클라우드 크롬(cloud_*)을 쓴다. 상세페이지는 photo_detail·make_detail_page·gemini_detail, 영상은 make_video, 등록은 coupang_register·market_register(API).'
+        tools = [t for t in tools if not t['name'].startswith(('browser_', 'pc_'))]
+        system += '\n\n[인터넷 서버에서 실행 중] 사장님 PC 크롬·화면 도구(browser_*, pc_*) 대신 서버 안의 클라우드 크롬(cloud_*)을 쓴다. browser_* 라고 적힌 안내는 모두 cloud_* 로 바꿔서 한다.'
     if cloudbrowser.enabled():
         system += CLOUD_RULES
     else:
