@@ -3,6 +3,7 @@
 import os
 import re
 import time
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -89,7 +90,7 @@ def open_mode():
         return dict(OPEN_DEFAULT)
 
 
-APP_VERSION = 'v119'
+APP_VERSION = 'v120'
 
 
 def page(name, **kw):
@@ -4805,7 +4806,9 @@ async def agent_chat_get(cid: str, request: Request):
     ch = ag.get_chat(cid) if _local(request) else None
     if not ch:
         return JSONResponse({'error': '없음'}, 404)
-    return JSONResponse({'id': ch['id'], 'title': ch['title'], 'view': ag.view_messages(ch), 'pending': ch.get('pending') or {}})
+    r = AGENT_RUNS.get(cid)
+    return JSONResponse({'id': ch['id'], 'title': ch['title'], 'view': ag.view_messages(ch), 'pending': ch.get('pending') or {},
+                         'running': bool(r and not r['done']), 'n': len(r['events']) if r else 0})
 
 
 @app.post('/api/agent/chats/{cid}/delete')
@@ -4824,16 +4827,53 @@ async def agent_chat(request: Request):
     if not text:
         return JSONResponse({'error': '내용이 없어요'}, 400)
 
-    def gen():
+    r = AGENT_RUNS.get(cid)
+    if r and not r['done']:
+        return JSONResponse({'error': '이 대화는 아직 작업 중이에요. 끝나면 다시 보내 주세요.'}, 409)
+    r = AGENT_RUNS[cid] = {'events': [], 'done': False, 'started': time.time()}
+
+    def work():   # v120: 휴대폰을 닫아도 서버에서 끝까지 진행 (화면은 /api/agent/live 로 다시 붙음)
         c = conn()
         try:
             for ev, data in ag.run(c, cid, text):
-                yield ag.sse(ev, data)
+                r['events'].append((ev, data))
         except Exception as e:  # noqa: BLE001
             db.log(c, 'ERROR', 'agent', str(e)[:300])
-            yield ag.sse('error', {'error': str(e)[:300]})
-        yield ag.sse('done', {})
-    return StreamingResponse(gen(), media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+            r['events'].append(('error', {'error': str(e)[:300]}))
+        finally:
+            r['done'] = True
+    threading.Thread(target=work, daemon=True).start()
+    return StreamingResponse(_agent_stream(r, 0), media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
+
+
+AGENT_RUNS = {}
+
+
+async def _agent_stream(r, after):
+    import asyncio
+    i, last = after, time.time()
+    while True:
+        while i < len(r['events']):
+            ev, data = r['events'][i]
+            i += 1
+            last = time.time()
+            yield ag.sse(ev, dict(data, _n=i) if isinstance(data, dict) else data)
+        if r['done'] and i >= len(r['events']):
+            break
+        if time.time() - last > 20:   # 연결 유지 (휴대폰·프록시가 끊지 않게)
+            last = time.time()
+            yield ': ping\n\n'
+        await asyncio.sleep(0.3)
+    yield ag.sse('done', {})
+
+
+@app.get('/api/agent/live/{cid}')
+async def agent_live(cid: str, request: Request, after: int = 0):
+    """진행 중인 AI 작업에 다시 붙기 (휴대폰을 닫았다 열었을 때)."""
+    r = AGENT_RUNS.get(cid) if _local(request) else None
+    if not r:
+        return JSONResponse({'error': '진행 중인 작업이 없어요'}, 404)
+    return StreamingResponse(_agent_stream(r, max(0, int(after))), media_type='text/event-stream', headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
 
 @app.post('/api/agent/browser/result')
@@ -5705,3 +5745,91 @@ def gimage_for_agent(c, product_id):
 
 
 ag.HOOKS['image_studio'] = gimage_for_agent
+
+
+# ═══════════════════════════════════════════════ ☁️ 원격 화면 (v120) — 서버 안 클라우드 크롬을 휴대폰으로 보며 조종 · AI도 같은 크롬 사용
+from fastapi.responses import Response  # noqa: E402
+from . import cloudbrowser as cb  # noqa: E402
+
+
+@app.get('/cloud')
+def cloud_page(request: Request, msg: str = ''):
+    return page('cloud.html', ws_on='/cloud', msg=msg, enabled=cb.enabled(), chrome=bool(cb.find_chrome()), sites=cb.SITES, keys=list(cb.KEYS))
+
+
+def _cb_guard(request):
+    if not _local(request):
+        return JSONResponse({'error': '이 PC 또는 로그인한 서버에서만 쓸 수 있어요'}, 403)
+    if not cb.enabled():
+        return JSONResponse({'error': '클라우드 크롬은 인터넷 서버에서 켜져요 (내 PC에서는 AI 작업 화면의 크롬 확장을 쓰세요). 내 PC에서도 쓰려면 SHOP_CLOUD_BROWSER=1'}, 400)
+    return None
+
+
+@app.get('/cloud/api/shot')
+def cloud_shot(request: Request, q: int = 60):
+    bad = _cb_guard(request)
+    if bad:
+        return bad
+    try:
+        data = cb.B.screenshot(max(20, min(int(q), 85)))
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({'error': str(e)[:300]}, 500)
+    return Response(data, media_type='image/jpeg', headers={'Cache-Control': 'no-store'})
+
+
+@app.get('/cloud/api/info')
+def cloud_info(request: Request):
+    bad = _cb_guard(request)
+    if bad:
+        return bad
+    if not cb.B.running():
+        return JSONResponse({'running': False, 'view': cb.B.view, 'size': cb.VIEWS[cb.B.view][:2]})
+    return JSONResponse(dict(cb.B.info(), tabs=cb.B.tabs()))
+
+
+@app.post('/cloud/api/act')
+def cloud_act(request: Request, j: dict):
+    """사장님이 원격 화면에서 직접 하는 조작 (사람이 누르는 것이라 승인 카드 없음)."""
+    bad = _cb_guard(request)
+    if bad:
+        return bad
+    a, B = str(j.get('act') or ''), cb.B
+    try:
+        if a == 'start':
+            B.start()
+        elif a == 'stop':
+            B.stop()
+            return JSONResponse({'ok': True, 'running': False})
+        elif a == 'open':
+            B.navigate(j.get('url'))
+        elif a == 'click':
+            B.click(j['x'], j['y'], 2 if j.get('double') else 1)
+        elif a == 'type':
+            B.type_text(str(j.get('text') or ''))
+        elif a == 'key':
+            B.key(str(j.get('key')))
+        elif a == 'scroll':
+            B.scroll(int(j.get('dy') or 500), j.get('x'), j.get('y'))
+        elif a == 'back':
+            B.history(-1)
+        elif a == 'forward':
+            B.history(1)
+        elif a == 'reload':
+            B.reload()
+        elif a == 'view':
+            B.set_view(str(j.get('view')))
+        elif a == 'new_tab':
+            B.new_tab(j.get('url') or 'https://www.google.com/')
+        elif a == 'close_tab':
+            B.close_tab()
+        elif a == 'switch':
+            B.switch(str(j.get('tab')))
+        elif a == 'dialog':
+            B.answer_dialog(bool(j.get('accept')), str(j.get('text') or ''))
+        else:
+            return JSONResponse({'error': '알 수 없는 조작'}, 400)
+    except (ValueError, KeyError) as e:
+        return JSONResponse({'error': str(e)[:300]}, 400)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({'error': str(e)[:300]}, 500)
+    return JSONResponse(dict(B.info(), ok=True))

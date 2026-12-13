@@ -264,6 +264,22 @@ TOOLS = [
     {'name': 'pc_open', 'description': '웹 주소·파일·폴더 열기, 또는 프로그램 이름으로 실행(윈도우 시작 메뉴 검색). 예: 캡컷, 엑셀, C:\\Users\\사장님\\Desktop',
      'parameters': _obj({'target': S}, ['target'])},
     {'name': 'pc_wait', 'description': '몇 초 기다린 뒤 화면 캡처 (영상 내보내기·프로그램 로딩).', 'parameters': _obj({'seconds': N}, ['seconds'])},
+    # ---- ☁️ 클라우드 브라우저 (인터넷 서버 안의 크롬 · 사장님 PC 꺼져도 됨)
+    {'name': 'cloud_open', 'description': '서버 클라우드 크롬에서 주소 열기 (검색어를 넣으면 구글 검색). 결과 화면이 같이 옴.', 'parameters': _obj({'url': S}, ['url'])},
+    {'name': 'cloud_screenshot', 'description': '클라우드 크롬 지금 화면 보기. 좌표는 이 화면 기준.', 'parameters': _obj()},
+    {'name': 'cloud_read', 'description': '페이지 글자 + 누를 수 있는 것 목록(글자·x,y 좌표). 정보 모으기·어디 누를지 고를 때.', 'parameters': _obj({'max_chars': I})},
+    {'name': 'cloud_click', 'description': 'x,y 좌표 또는 text(화면에 보이는 버튼 글자)로 클릭. 결제·구매·주문·등록요청·삭제는 사장님 승인 카드가 뜸.',
+     'parameters': _obj(dict({'text': S, 'what': dict(S, description='누르는 대상 설명'), 'double': B}, **XY))},
+    {'name': 'cloud_type', 'description': '선택된 입력 칸에 글자 입력 (먼저 cloud_click 으로 칸 선택). enter=true 면 Enter. 비밀번호·카드·통관부호 칸은 안 됨.',
+     'parameters': _obj({'text': S, 'enter': B}, ['text'])},
+    {'name': 'cloud_key', 'description': '키 누르기: Enter, Tab, Backspace, Escape, ArrowUp/Down/Left/Right, PageUp, PageDown, Home, End, Delete', 'parameters': _obj({'key': S}, ['key'])},
+    {'name': 'cloud_scroll', 'description': '스크롤 (dy 양수=아래, 600 정도).', 'parameters': _obj({'dy': I}, ['dy'])},
+    {'name': 'cloud_back', 'description': '뒤로 가기.', 'parameters': _obj()},
+    {'name': 'cloud_tabs', 'description': '클라우드 크롬 탭 목록.', 'parameters': _obj()},
+    {'name': 'cloud_switch_tab', 'description': '다른 탭으로 바꾸기 (cloud_tabs 의 id).', 'parameters': _obj({'tab': S}, ['tab'])},
+    {'name': 'cloud_dialog', 'description': '사이트 확인창(confirm/prompt)에 답하기. accept=true 면 확인 (위험한 확인은 승인 필요).', 'parameters': _obj({'accept': B, 'text': S}, ['accept'])},
+    {'name': 'cloud_upload', 'description': '파일 선택 칸(x,y)에 서버 파일 올리기. files 는 get_detail_files 경로만.', 'parameters': _obj(dict({'files': ARR_S}, **XY), ['x', 'y', 'files'])},
+    {'name': 'cloud_wait', 'description': '몇 초 기다린 뒤 화면 보기 (로딩).', 'parameters': _obj({'seconds': N}, ['seconds'])},
 ]
 LABELS = {
     'list_products': '📋 상품 목록', 'get_product': '🔎 상품 정보', 'create_product': '➕ 상품 저장', 'update_product': '✏️ 상품 수정',
@@ -276,6 +292,9 @@ LABELS = {
     'browser_upload': '📤 파일 올리기', 'browser_wait': '⏳ 기다리기', 'browser_close': '✖️ 탭 닫기',
     'pc_screenshot': '🖥 PC 화면 보기', 'pc_click': '🖱 PC 클릭', 'pc_type': '⌨️ PC 입력', 'pc_key': '⌨️ PC 키', 'pc_scroll': '↕️ PC 스크롤',
     'pc_drag': '✋ PC 끌어놓기', 'pc_open': '📂 PC 열기', 'pc_wait': '⏳ PC 기다리기',
+    'cloud_open': '☁️ 클라우드 크롬 열기', 'cloud_screenshot': '☁️ 화면 보기', 'cloud_read': '☁️ 페이지 읽기', 'cloud_click': '☁️ 클릭',
+    'cloud_type': '☁️ 입력', 'cloud_key': '☁️ 키', 'cloud_scroll': '☁️ 스크롤', 'cloud_back': '☁️ 뒤로', 'cloud_tabs': '☁️ 탭 목록',
+    'cloud_switch_tab': '☁️ 탭 바꾸기', 'cloud_dialog': '☁️ 확인창', 'cloud_upload': '☁️ 파일 올리기', 'cloud_wait': '☁️ 기다리기',
 }
 
 
@@ -286,6 +305,16 @@ PC_RULES = '''[PC 전체 조작 — 켜져 있음] pc_* 도구로 사장님 PC �
 - 비밀번호·카드·통관부호 칸은 입력하지 않는다. 사장님 개인 파일을 지우거나 옮기지 않는다 (요청받은 것만).
 - 사장님이 마우스를 화면 구석으로 밀거나 [■ 멈추기]를 누르면 멈춘다. 같은 동작이 3번 실패하면 멈추고 화면 상태를 설명한다.
 
+'''
+
+
+CLOUD_RULES = '''
+
+[☁️ 클라우드 크롬 — cloud_*] 인터넷 서버 안에서 도는 크롬. 사장님 휴대폰·PC가 꺼져 있어도 작업이 이어진다. 사장님은 [☁️ 원격 화면] 메뉴에서 같은 화면을 보고 직접 누를 수 있다.
+- 로그인이 필요한 사이트(쿠팡 WING·스마트스토어 등)는 로그인 화면이 나오면 멈추고 "☁️ 원격 화면에서 로그인해 주세요" 라고 말한다. 비밀번호·카드·통관부호 칸은 절대 입력하지 않는다.
+- 먼저 cloud_read 로 버튼 글자·좌표를 확인하고 cloud_click(text 또는 x,y). 조작 뒤 오는 화면으로 결과를 확인하고 다음 단계.
+- 결제·구매·주문·등록 요청·삭제·보내기 버튼은 승인 카드가 뜨면 답변을 마치고 기다린다. 승인 뒤 같은 버튼을 다시 누른다.
+- 수집은 공개된 화면에서 사람이 보는 만큼만 (대량 자동 수집 금지). 같은 동작이 3번 실패하면 멈추고 화면 상태를 설명한다.
 '''
 
 
@@ -761,13 +790,20 @@ def browser_cmd(name, a, ch):
     return cmd
 
 
+def _cloud_files(files):
+    bad = [f for f in files if not _allowed(f)]
+    if bad or not files:
+        raise ValueError('올릴 수 있는 파일은 get_detail_files 등 프로그램이 만든 파일뿐이에요: ' + ', '.join(map(str, bad[:3])))
+    return [str(Path(f).resolve()) for f in files]
+
+
 def _shorten(r):
     if not isinstance(r, dict):
         return r
     o = {k: v for k, v in r.items() if k != 'image'}
     if isinstance(o.get('text'), str) and len(o['text']) > 400:
         o['text'] = o['text'][:400] + '…'
-    for k in ('elements', 'images', 'tabs'):
+    for k in ('elements', 'images', 'tabs', 'items'):
         if isinstance(o.get(k), list) and len(o[k]) > 8:
             o[k] = o[k][:8] + [f'… 외 {len(o[k]) - 8}개']
     return o
@@ -792,9 +828,14 @@ def run(c, chat_id, text):
     save_chat(ch)
     system = system_prompt(c)
     tools = [t for t in TOOLS if s.get('pc_control') or not t['name'].startswith('pc_')]
-    if os.environ.get('SHOP_SERVER') == '1':   # 인터넷 서버엔 사장님 크롬·화면이 없음
+    from . import cloudbrowser
+    if os.environ.get('SHOP_SERVER') == '1':   # 인터넷 서버엔 사장님 크롬·화면이 없음 → 서버 안 클라우드 크롬을 씀
         tools = [t for t in tools if not t['name'].startswith(('browser_', 'pc_', 'prepare_canva', 'list_downloads', 'attach_detail'))]
-        system += '\n\n[인터넷 서버에서 실행 중] 크롬·PC 조작 도구가 없다. 1688·차이나꾹·쿠팡 검색 결과는 사장님이 링크·가격·사진 주소를 채팅에 붙여 주면 그걸로 진행한다. 상세페이지는 photo_detail·make_detail_page, 영상은 make_video, 등록은 coupang_register·market_register(API).'
+        system += '\n\n[인터넷 서버에서 실행 중] 사장님 PC 크롬·화면 도구(browser_*, pc_*) 대신 서버 안의 클라우드 크롬(cloud_*)을 쓴다. 상세페이지는 photo_detail·make_detail_page·gemini_detail, 영상은 make_video, 등록은 coupang_register·market_register(API).'
+    if cloudbrowser.enabled():
+        system += CLOUD_RULES
+    else:
+        tools = [t for t in tools if not t['name'].startswith('cloud_')]
     STOP['flag'] = False
     from . import pcuse
     pcuse.STATE['stop'] = False
@@ -846,6 +887,22 @@ def run(c, chat_id, text):
                         ch['pending'][aid] = {'type': 'click', 'label': res.get('label', '')}
                         yield 'confirm', {'id': aid, 'kind': 'click', 'label': res.get('label', ''), 'url': 'PC 화면'}
                         res = {'ok': False, 'waiting_approval': res.get('label'), 'note': '사장님 승인이 필요해서 누르지 않았어요. 이번 답변을 마치고 기다리세요.'}
+                    else:
+                        act_used(ch, res)
+                elif name.startswith('cloud_'):
+                    if name == 'cloud_wait':
+                        time.sleep(max(0.0, min(float(a.get('seconds') or 1), 30)))
+                        name_ = 'cloud_screenshot'
+                    else:
+                        name_ = name
+                    res = cloudbrowser.agent_act(name_, a, ch.get('approved') or [], files_resolver=_cloud_files)
+                    image = res.pop('image', None)
+                    if res.get('needs_approval'):
+                        aid = uuid.uuid4().hex[:8]
+                        ch['pending'][aid] = {'type': 'click', 'label': res.get('label', '')}
+                        yield 'confirm', {'id': aid, 'kind': 'click', 'label': res.get('label', ''), 'url': '☁️ 클라우드 크롬 · ' + (cloudbrowser.B.info().get('url') or '')}
+                        res = {'ok': False, 'waiting_approval': res.get('label'),
+                               'note': '이 버튼은 사장님 승인이 필요해서 누르지 않았어요. 화면에 승인 카드를 띄웠으니 이번 답변을 마치고 기다리세요.'}
                     else:
                         act_used(ch, res)
                 elif name.startswith('browser_'):

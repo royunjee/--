@@ -1,0 +1,135 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.cl-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.cl-bar input[type=text],.cl-bar input[type=password]{flex:1 1 220px;min-width:0}
+.cl-bar button{white-space:nowrap}
+.cl-screen{position:relative;border:2px solid #cbd5e1;border-radius:12px;overflow:hidden;background:#0f172a;max-width:100%;touch-action:manipulation}
+.cl-screen img{display:block;width:100%;height:auto;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.cl-screen .dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(37,99,235,.45);border:2px solid #2563eb;pointer-events:none;display:none}
+.cl-empty{color:#cbd5e1;padding:60px 16px;text-align:center;line-height:1.8}
+.cl-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.cl-side .ws-card{margin-bottom:10px}
+.cl-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.cl-keys button{font-size:12px;padding:6px 2px}
+.cl-sites{display:flex;flex-wrap:wrap;gap:4px}.cl-sites button{font-size:12px;padding:4px 8px}
+.cl-st{font-size:13px;color:#475569;overflow-wrap:anywhere}
+.cl-dlg{display:none;background:#fef3c7;color:#92400e;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600}
+.cl-mobile .cl-screen{max-width:420px;margin:0 auto}
+@media(max-width:900px){.cl-grid{grid-template-columns:1fr}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Cloud Browser</div>
+  <div class="ws-title">☁️ 원격 화면</div>
+  <p class="ws-sub">인터넷 서버 안에서 도는 크롬이에요. <b>화면을 톡 누르면 그 자리를 클릭</b>하고, 아래 칸에 글자를 넣으면 입력돼요. 쿠팡 WING·스마트스토어 로그인은 여기서 사장님이 직접 해 두면, <a href="/agent">🤖 AI 작업</a>에서 AI가 같은 크롬으로 일해요. 휴대폰·PC를 꺼도 서버에서 계속돼요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+  {% if not enabled %}<div class="ws-note" style="background:#fef3c7;color:#92400e;margin-bottom:12px">이 기능은 <b>인터넷 서버</b>에서 켜져요. 지금 내 PC에서는 <a href="/agent">🤖 AI 작업</a> 화면의 크롬 확장으로 사장님 크롬을 조종하면 돼요.</div>
+  {% elif not chrome %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">서버에 크롬이 없어요. Dockerfile 로 올린 서버라면 자동으로 들어 있어요.</div>{% endif %}
+  <div id="dlg" class="cl-dlg"></div>
+  <div class="cl-bar">
+    <button id="bBack" title="뒤로">◀</button><button id="bFwd" title="앞으로">▶</button><button id="bReload" title="새로고침">⟳</button>
+    <input type="text" id="url" placeholder="주소 또는 검색어 (예: wing.coupang.com)" enterkeyhint="go">
+    <button id="bGo" class="primary">이동</button>
+  </div>
+  <div class="cl-grid" id="grid">
+    <div>
+      <div class="cl-st" id="st">꺼져 있어요. [▶ 켜기]를 누르거나 주소를 넣고 [이동]을 누르세요.</div>
+      <div class="cl-screen" id="scr"><div class="cl-empty" id="emp">☁️ 클라우드 크롬이 꺼져 있어요<br><button id="bStart" class="primary">▶ 켜기</button></div><img id="img" alt="원격 화면" style="display:none"><div class="dot" id="dot"></div></div>
+      <div class="cl-bar" style="margin-top:8px">
+        <button id="bUp">⬆ 위로</button><button id="bDown">⬇ 아래로</button>
+        <label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" id="dbl"> 더블클릭</label>
+        <select id="view"><option value="pc">🖥 PC 화면</option><option value="mobile">📱 휴대폰 화면</option></select>
+      </div>
+      <div class="cl-bar">
+        <input type="text" id="txt" placeholder="먼저 화면에서 입력 칸을 누르고 → 여기에 글자" autocomplete="off">
+        <button id="bType" class="primary">입력</button>
+        <label style="display:flex;gap:4px;align-items:center;font-size:13px" title="비밀번호처럼 글자를 가려요"><input type="checkbox" id="secret"> 🔒 가리기</label>
+        <label style="display:flex;gap:4px;align-items:center;font-size:13px"><input type="checkbox" id="ent"> 입력 뒤 Enter</label>
+      </div>
+    </div>
+    <div class="cl-side">
+      <div class="ws-card"><h3>자주 가는 곳</h3><div class="cl-sites">{% for n, u in sites %}<button data-u="{{ u }}">{{ n }}</button>{% endfor %}</div></div>
+      <div class="ws-card"><h3>키보드</h3><div class="cl-keys">
+        {% for k, lab in [('Enter','Enter ⏎'),('Tab','Tab'),('Backspace','⌫ 지우기'),('Escape','Esc'),('ArrowUp','↑'),('ArrowDown','↓'),('ArrowLeft','←'),('ArrowRight','→'),('PageUp','PgUp'),('PageDown','PgDn'),('Home','Home'),('End','End')] %}<button data-k="{{ k }}">{{ lab }}</button>{% endfor %}
+      </div></div>
+      <div class="ws-card"><h3>탭</h3><select id="tabs" style="width:100%"></select>
+        <div class="cl-bar" style="margin-top:6px"><button id="bNewTab">＋ 새 탭</button><button id="bCloseTab">✖ 탭 닫기</button></div></div>
+      <div class="ws-card"><h3>안전 규칙</h3><div style="font-size:13px;line-height:1.7">
+        · 비밀번호는 사장님만 입력 (AI는 비밀번호·카드·통관부호 칸에 입력 안 함)<br>
+        · AI가 결제·구매·주문·등록 요청·삭제를 누르려 하면 <b>승인 카드</b>가 떠요<br>
+        · 서버 안쪽 주소·파일은 열 수 없어요<br>
+        · 15분 동안 안 쓰면 크롬이 자동으로 꺼져요 (로그인은 남아요)<br>
+        · 무료 서버는 메모리가 작아서 느릴 수 있어요</div>
+        <div class="cl-bar" style="margin-top:8px"><button id="bStop">⏹ 크롬 끄기</button><a href="/agent" class="btn">🤖 AI에게 시키기</a></div></div>
+    </div>
+  </div>
+</main></div>
+<script>
+const $ = s => document.querySelector(s);
+let W = 1280, H = 800, running = false, busy = 0, timer = null, view = 'pc';
+async function act(body) {
+  busy++; $('#st').textContent = '⏳ 하는 중…';
+  try {
+    const r = await fetch('/cloud/api/act', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok || j.error) { alert(j.error || '실패했어요'); }
+    else show(j);
+    return j;
+  } catch (e) { alert('연결이 끊겼어요: ' + e.message); }
+  finally { busy--; refresh(true); }
+}
+function show(j) {
+  running = j.running !== false;
+  if (j.size) { W = j.size[0]; H = j.size[1]; }
+  if (j.view) { view = j.view; $('#view').value = view; document.body.classList.toggle('cl-mobile', view === 'mobile'); }
+  if (j.url !== undefined && document.activeElement !== $('#url')) $('#url').value = j.url === 'about:blank' ? '' : j.url;
+  $('#st').textContent = running ? ('🟢 ' + (j.title || '') + (j.blocked && j.blocked.length ? '  · 막은 주소: ' + j.blocked.slice(-1)[0] : '')) : '꺼져 있어요. [▶ 켜기]를 누르세요.';
+  $('#emp').style.display = running ? 'none' : ''; $('#img').style.display = running ? '' : 'none';
+  const d = j.dialog;
+  $('#dlg').style.display = d ? 'block' : 'none';
+  if (d) $('#dlg').innerHTML = '사이트 확인창: ' + d.message.replace(/</g, '&lt;') + ' <button id="dOk" class="primary">확인</button> <button id="dNo">취소</button>';
+  if (d) { $('#dOk').onclick = () => act({act: 'dialog', accept: true}); $('#dNo').onclick = () => act({act: 'dialog', accept: false}); }
+  if (j.tabs) $('#tabs').innerHTML = j.tabs.map(t => `<option value="${t.id}" ${t.current ? 'selected' : ''}>${(t.title || t.url || '빈 탭').replace(/</g, '&lt;').slice(0, 40)}</option>`).join('');
+}
+async function refresh(now) {
+  clearTimeout(timer);
+  if (document.hidden) { timer = setTimeout(refresh, 3000); return; }
+  try {
+    const j = await (await fetch('/cloud/api/info')).json();
+    if (!j.error) show(j);
+    if (running && !busy) {
+      const im = new Image();
+      im.onload = () => { $('#img').src = im.src; };
+      im.src = '/cloud/api/shot?t=' + Date.now();
+    }
+  } catch (e) { /* 다음에 다시 */ }
+  timer = setTimeout(refresh, running ? 1500 : 5000);
+}
+$('#img').addEventListener('click', e => {
+  const r = e.target.getBoundingClientRect();
+  const x = Math.round((e.clientX - r.left) * W / r.width), y = Math.round((e.clientY - r.top) * H / r.height);
+  const dot = $('#dot'); dot.style.left = (e.clientX - r.left) + 'px'; dot.style.top = (e.clientY - r.top) + 'px'; dot.style.display = 'block';
+  setTimeout(() => dot.style.display = 'none', 700);
+  act({act: 'click', x, y, double: $('#dbl').checked});
+});
+const go = () => { const u = $('#url').value.trim(); if (u) act({act: 'open', url: u}); };
+$('#bGo').onclick = go; $('#url').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) go(); });
+$('#bStart').onclick = () => act({act: 'start'});
+$('#bStop').onclick = () => { if (confirm('클라우드 크롬을 끌까요? (로그인은 남아요)')) act({act: 'stop'}); };
+$('#bBack').onclick = () => act({act: 'back'}); $('#bFwd').onclick = () => act({act: 'forward'}); $('#bReload').onclick = () => act({act: 'reload'});
+$('#bUp').onclick = () => act({act: 'scroll', dy: -Math.round(H * 0.7)}); $('#bDown').onclick = () => act({act: 'scroll', dy: Math.round(H * 0.7)});
+$('#view').onchange = () => act({act: 'view', view: $('#view').value});
+$('#secret').onchange = () => { $('#txt').type = $('#secret').checked ? 'password' : 'text'; };
+const typeIt = async () => {
+  const t = $('#txt').value; if (!t) return;
+  await act({act: 'type', text: t}); $('#txt').value = '';
+  if ($('#ent').checked) act({act: 'key', key: 'Enter'});
+};
+$('#bType').onclick = typeIt; $('#txt').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); typeIt(); } });
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act({act: 'key', key: b.dataset.k}));
+document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => act({act: 'open', url: b.dataset.u}));
+$('#tabs').onchange = () => act({act: 'switch', tab: $('#tabs').value});
+$('#bNewTab').onclick = () => act({act: 'new_tab'}); $('#bCloseTab').onclick = () => act({act: 'close_tab'});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
+refresh(true);
+</script>
+{% endblock %}

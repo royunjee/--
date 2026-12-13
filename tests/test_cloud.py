@@ -1,0 +1,130 @@
+"""v120 ☁️ 클라우드 브라우저: 주소 안전 검사 · 실제 크롬 조종 · AI 승인 · 비밀 칸 보호."""
+import http.server
+import json
+import threading
+
+import pytest
+
+from shop2 import cloudbrowser as cb
+from test_shop2 import server  # noqa: F401
+
+PAGE = b'''<html><head><title>test shop</title></head><body style="margin:0">
+<input id="q" name="q" style="position:absolute;left:10px;top:10px;width:200px;height:30px">
+<input id="pw" type="password" name="pw" style="position:absolute;left:10px;top:60px;width:200px;height:30px">
+<button id="buy" onclick="document.title='bought'" style="position:absolute;left:10px;top:110px;width:120px;height:40px">\xea\xb2\xb0\xec\xa0\x9c\xed\x95\x98\xea\xb8\xb0</button>
+<button id="ok" onclick="document.title='hello '+document.getElementById('q').value" style="position:absolute;left:150px;top:110px;width:120px;height:40px">\xeb\xb3\xb4\xea\xb8\xb0</button>
+</body></html>'''
+
+
+def test_safe_url():
+    assert cb.safe_url('http://127.0.0.1:8600/')[1]
+    assert cb.safe_url('http://169.254.169.254/latest')[1]
+    assert cb.safe_url('http://10.0.0.5/')[1]
+    assert cb.safe_url('file:///etc/passwd')[1]
+    assert cb.safe_url('http://localhost/')[1]
+    assert cb.safe_url('wing.coupang.com')[0] == 'https://wing.coupang.com'
+    assert cb.safe_url('요가복')[0].startswith('https://www.google.com/search?q=')
+
+
+@pytest.fixture()
+def browser(tmp_path, monkeypatch):
+    if not cb.find_chrome():
+        pytest.skip('크롬 없음')
+    pytest.importorskip('websocket')
+    monkeypatch.setenv('SHOP2_CLOUD_DIR', str(tmp_path))
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(PAGE)
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    b = cb.CloudBrowser()
+    monkeypatch.setattr(cb, 'B', b)
+    # 테스트용 로컬 서버만 허용 (실제 서버에선 막힘)
+    monkeypatch.setattr(cb, 'safe_url', lambda u: (u, ''))
+    monkeypatch.setattr(cb, 'BLOCK_PATTERNS', [f'http://127.0.0.1:{srv.server_address[1]}/blocked*'])
+    yield b, f'http://test.local:{srv.server_address[1]}/', srv.server_address[1]
+    b.stop()
+    srv.shutdown()
+
+
+def test_real_chrome(browser, monkeypatch):
+    b, _url, port = browser
+    b.start()
+    # 사설 주소 차단은 크롬 단계에서도 (Fetch 차단)
+    b.navigate(f'http://127.0.0.1:{port}/blocked')
+    assert 'test shop' not in (b.info()['title'] or '') and b.blocked
+    b.navigate(f'http://127.0.0.1:{port}/')
+    assert b.info()['title'] == 'test shop'
+    assert b.screenshot()[:2] == b'\xff\xd8'
+    r = b.read()
+    assert any(i['text'] == '결제하기' for i in r['items'])
+    # AI: 결제 버튼 → 승인 필요
+    res = cb.agent_act('cloud_click', {'text': '결제하기'})
+    assert res.get('needs_approval') and res['label'] == '결제하기'
+    assert b.info()['title'] == 'test shop'
+    res = cb.agent_act('cloud_click', {'text': '결제하기'}, approved=['결제하기'])
+    assert res['ok'] and res['used_approval'] == '결제하기' and b.info()['title'] == 'bought'
+    # AI: 비밀번호 칸 입력 거절
+    cb.agent_act('cloud_click', {'x': 50, 'y': 75})
+    assert cb.agent_act('cloud_type', {'text': 'secret'})['ok'] is False
+    assert b._js("document.getElementById('pw').value") == ''
+    # AI: 일반 칸 입력 + 보기
+    cb.agent_act('cloud_click', {'x': 50, 'y': 25})
+    assert cb.agent_act('cloud_type', {'text': '요가복'})['ok']
+    cb.agent_act('cloud_click', {'text': '보기'})
+    assert b.info()['title'] == 'hello 요가복'
+    assert cb.agent_act('cloud_screenshot', {})['image']
+    b.set_view('mobile')
+    import io
+    from PIL import Image
+    assert Image.open(io.BytesIO(b.screenshot())).size == (390, 844)
+
+
+def test_web_routes(server, monkeypatch):  # noqa: F811
+    import requests
+    url = server[0]
+    monkeypatch.delenv('SHOP_SERVER', raising=False)
+    monkeypatch.delenv('SHOP_CLOUD_BROWSER', raising=False)
+    assert '원격 화면' in requests.get(url + '/cloud').text
+    assert requests.post(url + '/cloud/api/act', json={'act': 'start'}).status_code == 400
+    monkeypatch.setenv('SHOP_CLOUD_BROWSER', '1')
+    r = requests.post(url + '/cloud/api/act', json={'act': 'open', 'url': 'http://127.0.0.1/'})
+    assert r.status_code == 400 and '안쪽' in r.json()['error']
+    assert json.loads(requests.get(url + '/cloud/api/info').text)['running'] in (True, False)
+
+
+def test_agent_keeps_running_after_disconnect(server, monkeypatch, tmp_path):  # noqa: F811
+    """휴대폰을 닫아도(연결 끊김) 서버에서 AI 작업이 끝까지 가고, 다시 붙으면 이어서 보임."""
+    import time as _t
+    import requests
+    url, web = server
+    ag = web.ag
+    monkeypatch.setenv('SHOP2_AGENT_CHATS', str(tmp_path / 'chats.json'))
+    monkeypatch.setattr(ag, '_key', lambda p: 'k')
+    seen = {}
+
+    def fake(key, model, system, msgs, tools):
+        seen['tools'] = [t['name'] for t in tools]
+        _t.sleep(1.0)
+        return {'text': '끝났어요', 'calls': []}
+    monkeypatch.setitem(ag.CALLERS, 'claude', fake)
+    monkeypatch.setitem(ag.CALLERS, 'gemini', fake)
+    monkeypatch.setitem(ag.CALLERS, 'openai', fake)
+    cid = requests.post(url + '/api/agent/chats').json()['id']
+    r = requests.post(url + '/api/agent/chat', json={'chat_id': cid, 'message': '안녕'}, stream=True)
+    next(r.iter_content(64))
+    r.close()   # 휴대폰 닫음
+    assert requests.get(f'{url}/api/agent/chats/{cid}').json()['running'] is True
+    assert requests.post(url + '/api/agent/chat', json={'chat_id': cid, 'message': '또'}).status_code == 409
+    body = requests.get(f'{url}/api/agent/live/{cid}?after=0').text
+    assert '끝났어요' in body and 'event: done' in body
+    j = requests.get(f'{url}/api/agent/chats/{cid}').json()
+    assert j['running'] is False and any('끝났어요' in (v.get('text') or '') for v in j['view'])
+    assert not any(n.startswith('cloud_') for n in seen['tools'])   # 내 PC 모드에선 클라우드 도구 없음
