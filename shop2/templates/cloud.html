@@ -14,7 +14,7 @@
 .cl-st{font-size:13px;color:#475569;overflow-wrap:anywhere}
 .cl-dlg{display:none;background:#fef3c7;color:#92400e;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600}
 .cl-mobile .cl-screen{max-width:420px;margin:0 auto}
-@media(max-width:900px){.cl-grid{grid-template-columns:1fr}}
+@media(max-width:1400px){.cl-grid{grid-template-columns:1fr}.cl-side{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.cl-side .ws-card{margin:0}}
 </style>
 <div class="ws">{% include '_ws_side.html' %}
 <main class="ws-main">
@@ -27,7 +27,7 @@
   <div id="dlg" class="cl-dlg"></div>
   <div class="cl-bar">
     <button id="bBack" title="뒤로">◀</button><button id="bFwd" title="앞으로">▶</button><button id="bReload" title="새로고침">⟳</button>
-    <input type="text" id="url" placeholder="주소 또는 검색어 (예: wing.coupang.com)" enterkeyhint="go">
+    <input type="text" id="url" placeholder="주소 또는 검색어 (예: wing.coupang.com · 검색어는 네이버로)" enterkeyhint="go">
     <button id="bGo" class="primary">이동</button>
   </div>
   <div class="cl-grid" id="grid">
@@ -58,6 +58,7 @@
         · AI가 결제·구매·주문·등록 요청·삭제를 누르려 하면 <b>승인 카드</b>가 떠요<br>
         · 서버 안쪽 주소·파일은 열 수 없어요<br>
         · 15분 동안 안 쓰면 크롬이 자동으로 꺼져요 (로그인은 남아요)<br>
+        · '로봇이 아닙니다' 그림 고르기가 나오면 사장님이 화면을 눌러 직접 풀어 주세요 (AI는 안 풀어요)<br>
         · 무료 서버는 메모리가 작아서 느릴 수 있어요</div>
         <div class="cl-bar" style="margin-top:8px"><button id="bStop">⏹ 크롬 끄기</button><a href="/agent" class="btn">🤖 AI에게 시키기</a></div></div>
     </div>

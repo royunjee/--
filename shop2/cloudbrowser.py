@@ -31,7 +31,7 @@ BLOCK_PATTERNS = [f'{s}://{h}*' for s in ('http', 'https', 'ws', 'wss') for h in
                   ] + [f'{s}://172.{n}.*' for s in ('http', 'https') for n in range(16, 32)] + ['file:*', 'chrome://*', 'devtools://*', 'view-source:*']
 SITES = [('쿠팡 WING', 'https://wing.coupang.com/'), ('네이버 스마트스토어', 'https://sell.smartstore.naver.com/'),
          ('ESM PLUS', 'https://www.esmplus.com/'), ('11번가 셀러', 'https://soffice.11st.co.kr/'), ('캔바', 'https://www.canva.com/'),
-         ('1688', 'https://www.1688.com/'), ('Gemini', 'https://gemini.google.com/'), ('구글', 'https://www.google.com/')]
+         ('1688', 'https://www.1688.com/'), ('Gemini', 'https://gemini.google.com/'), ('네이버', 'https://www.naver.com/'), ('구글', 'https://www.google.com/')]
 KEYS = {'Enter': (13, 'Enter', '\r'), 'Tab': (9, 'Tab', ''), 'Backspace': (8, 'Backspace', ''), 'Escape': (27, 'Escape', ''),
         'ArrowUp': (38, 'ArrowUp', ''), 'ArrowDown': (40, 'ArrowDown', ''), 'ArrowLeft': (37, 'ArrowLeft', ''), 'ArrowRight': (39, 'ArrowRight', ''),
         'PageUp': (33, 'PageUp', ''), 'PageDown': (34, 'PageDown', ''), 'Home': (36, 'Home', ''), 'End': (35, 'End', ''), 'Delete': (46, 'Delete', '')}
@@ -70,7 +70,7 @@ def safe_url(u):
     if not u:
         return '', '주소가 비었어요'
     if not re.match(r'^[a-z][a-z0-9+.-]*:', u, re.I):
-        u = ('https://' + u) if re.match(r'^[\w.-]+\.[a-z]{2,}(/|$)', u, re.I) else 'https://www.google.com/search?q=' + __import__('urllib.parse').parse.quote(u)
+        u = ('https://' + u) if re.match(r'^[\w.-]+\.[a-z]{2,}(/|$)', u, re.I) else 'https://search.naver.com/search.naver?query=' + __import__('urllib.parse').parse.quote(u)
     p = urlparse(u)
     if p.scheme not in ('http', 'https'):
         return '', 'http·https 주소만 열 수 있어요'
@@ -452,7 +452,7 @@ class CloudBrowser:
         self.start()
         pages = [t for t in self.cdp.send('Target.getTargets')['targetInfos'] if t['type'] == 'page']
         if len(pages) <= 1:
-            self.navigate('https://www.google.com/')
+            self.navigate('https://www.naver.com/')
             return
         with self.lock:
             self.cdp.send('Target.closeTarget', {'targetId': self.target})

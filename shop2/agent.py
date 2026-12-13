@@ -267,7 +267,7 @@ TOOLS = [
     {'name': 'make_imspeed_xls', 'description': "구매 목록(🛒 구매 목록 화면)으로 아이엠스피드 [엑셀등록]용 .xls 파일을 만들고 서버 경로를 돌려줌 (cloud_upload 로 올림). kind: buy(구매대행)·ship(배송대행).",
      'parameters': _obj({'kind': S})},
     # ---- ☁️ 클라우드 브라우저 (인터넷 서버 안의 크롬 · 사장님 PC 꺼져도 됨)
-    {'name': 'cloud_open', 'description': '서버 클라우드 크롬에서 주소 열기 (검색어를 넣으면 구글 검색). 결과 화면이 같이 옴.', 'parameters': _obj({'url': S}, ['url'])},
+    {'name': 'cloud_open', 'description': '클라우드 크롬에서 주소 열기 (검색어를 넣으면 네이버 검색). 결과 화면이 같이 옴.', 'parameters': _obj({'url': S}, ['url'])},
     {'name': 'cloud_screenshot', 'description': '클라우드 크롬 지금 화면 보기. 좌표는 이 화면 기준.', 'parameters': _obj()},
     {'name': 'cloud_read', 'description': '페이지 글자 + 누를 수 있는 것 목록(글자·x,y 좌표). 정보 모으기·어디 누를지 고를 때.', 'parameters': _obj({'max_chars': I})},
     {'name': 'cloud_click', 'description': 'x,y 좌표 또는 text(화면에 보이는 버튼 글자)로 클릭. 결제·구매·주문·등록요청·삭제는 사장님 승인 카드가 뜸.',
@@ -317,13 +317,14 @@ CLOUD_RULES = '''
 - 먼저 cloud_read 로 버튼 글자·좌표를 확인하고 cloud_click(text 또는 x,y). 조작 뒤 오는 화면으로 결과를 확인하고 다음 단계.
 - 결제·구매·주문·신청·판매요청·등록·저장(판매자센터) 버튼은 승인 카드가 뜨면 답변을 마치고 기다린다. 승인 뒤 같은 버튼을 다시 누른다.
 - 같은 동작이 3번 실패하면 멈추고 화면 상태를 설명한다. 수집은 공개 화면에서 사람이 보는 만큼만.
+- '로봇이 아닙니다'·그림 고르기(보안 확인)가 나오면 풀지 말고 멈춰서 사장님께 원격 화면에서 직접 풀어 달라고 한다.
 
 [판매자 API 키가 없을 때 — 원격 화면으로 직접 등록] coupang_register·market_register 가 키 없음(테스트)이면 판매자센터 화면을 cloud_* 로 채운다:
  · 쿠팡: https://wing.coupang.com → 상품관리 → 상품 등록. 상품명·카테고리·옵션·가격·재고·대표이미지(cloud_upload)·상세(get_detail_files 이미지 cloud_upload)·고시정보 → 마지막 [판매요청]은 승인 후.
  · 네이버 스마트스토어: https://sell.smartstore.naver.com → 상품관리 → 상품 등록 → 같은 순서 → [저장하기]는 승인 후.
  · 지마켓·옥션: https://www.esmplus.com → 상품등록 → 같은 순서 → [등록]은 승인 후.
  · 칸을 다 채우면 cloud_screenshot 으로 확인하고 사장님께 빠진 칸을 한 줄로 알려 준다. 판매가는 프로그램에 저장된 값만 쓴다(지어내지 않음).
-[아이엠스피드] make_imspeed_xls 로 엑셀 생성 → 구글에서 '아이엠스피드' 검색해 공식 사이트 로그인 화면(사장님 로그인) → 구매대행/배송대행 [엑셀등록] 화면에서 cloud_upload → 화면에 나온 줄 수·금액을 사장님께 보여 주고 [신청]은 승인 후.
+[아이엠스피드] make_imspeed_xls 로 엑셀 생성 → 네이버에서 '아이엠스피드' 검색해 공식 사이트 로그인 화면(사장님 로그인) → 구매대행/배송대행 [엑셀등록] 화면에서 cloud_upload → 화면에 나온 줄 수·금액을 사장님께 보여 주고 [신청]은 승인 후.
 [Gemini 웹으로 상세 이미지] Gemini API 키가 없으면 https://gemini.google.com (사장님 구글 로그인) → prepare_canva_images 경로를 cloud_upload → 상세 이미지 요청 → 결과 이미지 [다운로드] → list_downloads → attach_detail_images 로 상품에 연결.
 '''
 

@@ -23,7 +23,7 @@ def test_safe_url():
     assert cb.safe_url('file:///etc/passwd')[1]
     assert cb.safe_url('http://localhost/')[1]
     assert cb.safe_url('wing.coupang.com')[0] == 'https://wing.coupang.com'
-    assert cb.safe_url('요가복')[0].startswith('https://www.google.com/search?q=')
+    assert cb.safe_url('요가복')[0].startswith('https://search.naver.com/')
 
 
 @pytest.fixture()

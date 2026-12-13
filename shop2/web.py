@@ -5819,7 +5819,7 @@ def cloud_act(request: Request, j: dict):
         elif a == 'view':
             B.set_view(str(j.get('view')))
         elif a == 'new_tab':
-            B.new_tab(j.get('url') or 'https://www.google.com/')
+            B.new_tab(j.get('url') or 'https://www.naver.com/')
         elif a == 'close_tab':
             B.close_tab()
         elif a == 'switch':
