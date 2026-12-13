@@ -1904,7 +1904,7 @@ def test_web_v102_money(server):
 
 def test_web_v102_version(server):
     url, web = server
-    assert requests.get(url + '/version').json()['version'] == 'v120'
+    assert requests.get(url + '/version').json()['version'] == 'v121'
     assert '<title>쇼핑몰 자동화 (무료판) v120</title>' in requests.get(url + '/money').text
 
 

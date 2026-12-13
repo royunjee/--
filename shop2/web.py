@@ -90,7 +90,7 @@ def open_mode():
         return dict(OPEN_DEFAULT)
 
 
-APP_VERSION = 'v120'
+APP_VERSION = 'v121'
 
 
 def page(name, **kw):
@@ -5371,7 +5371,7 @@ def _music_list():
     return [f.name for f in sorted(d.iterdir()) if f.suffix.lower() in vs.MUSIC_EXT]
 
 
-def make_product_video(c, pid, ratio='shorts', sec=2.6, music='', end_text=None):
+def make_product_video(c, pid, ratio='shorts', sec=2.6, music='', end_text=None, copy=None):
     """상품 → 영상 파일 (채팅·자동 등록·영상 제작실 공통)."""
     p = db.get(c, int(pid))
     if not p:
@@ -5386,7 +5386,7 @@ def make_product_video(c, pid, ratio='shorts', sec=2.6, music='', end_text=None)
     if mp and not mp.exists():
         mp = None
     name = f"{p['sku']}_{ratio}_{vs.stamp()}.mp4"
-    r = vs.for_product(q, VDIR / name, ratio, sec, mp, end_text or '')
+    r = vs.for_product(q, VDIR / name, ratio, sec, mp, end_text or '', copy=copy)
     if r['ok']:
         r['url'] = '/video/file/' + name
         r['name'] = name
@@ -5455,6 +5455,81 @@ async def video_from_images(request: Request):
 
 
 ag.HOOKS['make_video'] = make_product_video
+
+
+# ═══════════════════════════════════════════════ 🤖 쇼츠 자동화 (v121)
+from . import autoshorts as ash  # noqa: E402
+ASH_DIR = VDIR / 'auto'
+ASH_RUN = {'busy': False, 'last': None}
+
+
+def _ash_run(pid=None):
+    """지금 만들기 (pid 없으면 예약과 같은 방식으로 상품을 골라서)."""
+    if ASH_RUN['busy']:
+        return [{'ok': False, 'message': '이미 만드는 중이에요. 끝나면 다시 눌러 주세요.'}]
+    ASH_RUN['busy'] = True
+    try:
+        c = conn()
+        if pid:
+            out = [ash.run_one(c, int(pid), ASH_DIR, make_product_video)]
+        else:
+            out = ash.tick(c, ASH_DIR, make_product_video, force=True)
+        ASH_RUN['last'] = out
+        return out
+    finally:
+        ASH_RUN['busy'] = False
+
+
+@app.get('/auto-shorts')
+async def auto_shorts_page(request: Request):
+    c = conn()
+    cfg = ash.settings(c)
+    st = db.get_setting(c, 'autoshorts_state', {}) or {}
+    s = ag.settings(c)
+    from . import video as _v
+    return page('auto_shorts.html', ws_on='/auto-shorts', cfg=cfg, state=st, next_run=ash.next_run(cfg, st), rows=ash.results(ASH_DIR),
+                prods=[p for p in db.all_products(c) if p.get('images')], music=_music_list(), sizes=vs.SIZES, busy=ASH_RUN['busy'],
+                ai_name=ag.PROVIDERS[s['provider']]['이름'], ai_free=s['provider'] in ash.FREE_AI, ai_on=bool(ag._key(s['provider'])) if s['provider'] in ash.FREE_AI else False,
+                ffmpeg=bool(_v.find_ffmpeg()), msg=request.query_params.get('msg', ''))
+
+
+@app.post('/auto-shorts/settings')
+async def auto_shorts_settings(request: Request):
+    f = await request.form()
+    cfg = ash.save_settings(conn(), dict(f))
+    return back('/auto-shorts', (f"자동화를 켰어요. 매일 {cfg['time']}에 상품 {cfg['per_day']}개씩 만들어요 (프로그램이 켜져 있어야 해요)." if cfg['on'] else '저장했어요. 자동화는 꺼져 있어요.'))
+
+
+@app.post('/api/auto-shorts/run')
+async def auto_shorts_run(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    try:
+        j = await request.json()
+    except Exception:  # noqa: BLE001
+        j = {}
+    pid = str(j.get('product_id') or '')
+    out = await run_in_threadpool(lambda: _ash_run(int(pid) if pid.isdigit() else None))
+    return JSONResponse({'ok': any(r.get('ok') for r in out), 'results': out})
+
+
+@app.get('/auto-shorts/file/{folder}/{name}')
+async def auto_shorts_file(folder: str, name: str):
+    p = ASH_DIR / Path(folder).name / Path(name).name
+    if not p.is_file() or p.suffix not in ('.mp4', '.txt', '.json'):
+        return PlainTextResponse('not found', 404)
+    return FileResponse(p, filename=f'{Path(folder).name}_{p.name}')
+
+
+@app.on_event('startup')
+def _ash_start():
+    if os.environ.get('SHOP_NO_AUTOSHORTS') == '1' or ASH_RUN.get('thread'):
+        return
+    t = threading.Thread(target=ash.loop, args=(conn, ASH_DIR, make_product_video), daemon=True)
+    ASH_RUN['thread'] = t
+    t.start()
+
+
+ag.HOOKS['auto_shorts'] = _ash_run
 ar.HOOKS['make_video'] = make_product_video
 
 
