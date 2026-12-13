@@ -226,6 +226,8 @@ TOOLS = [
      'parameters': _obj({'product_id': I, 'ratio': S, 'sec': N, 'music': S, 'end_text': S}, ['product_id'])},
     {'name': 'gemini_detail', 'description': '✨ Gemini 상세페이지 엔진: 상품 사진으로 Gemini 상세 작업을 만들어 두고 주소를 돌려줌. Gemini가 사진을 분석(타깃·판매 포인트)→기획→원본을 지킨 실사 연출 이미지→쿠팡(780px)·네이버(860px) 규격 이미지 파일까지 만듦. 유료 호출이라 사장님이 그 주소에서 [승인하고 만들기]를 눌러야 시작됨 — 주소를 알려 주고 기다리세요.',
      'parameters': _obj({'product_id': I, 'memo': dict(S, description='사장님이 알려준 사실 (소재·구성 등)')}, ['product_id'])},
+    {'name': 'image_studio', 'description': '🖼 AI 실사 이미지 작업실: 상품 사진을 /gimage 보관함에 넣고 주소를 돌려줌. 거기서 고급 스튜디오·배경 바꾸기·흰 배경·색 바꾸기·각도·모델 착용·라이프스타일·불필요한 것 지우기(유료, 사장님 승인 후) / 해상도 2배·비율 맞추기·한국어 문구(무료). 원본 상품의 형태·봉제선·색·로고를 지키게 함.',
+     'parameters': _obj({'product_id': I}, ['product_id'])},
     {'name': 'list_candidates', 'description': '저장된 소싱 후보 목록 (이익 큰 순).', 'parameters': _obj({'limit': I})},
     {'name': 'make_detail_page', 'description': '쿠팡 기준 상세페이지 자동 제작: 저장된 컨셉(save_concept) + 상품 사진 + 캔바풍 템플릿 → 쿠팡 기준 검사(금지 표현·크기·필수 정보) + 폰트 점검(한글 지원 폰트만). template 생략 시 카테고리에 맞게 자동.',
      'parameters': _obj({'product_id': I, 'template': dict(S, description='lavender·blacksport·warmfamily·arch·minimal·checkpoint·nthpoint·problem 중 (생략 가능)')}, ['product_id'])},
@@ -268,7 +270,7 @@ LABELS = {
     'price_suggestions': '💲 추천 판매가', 'save_concept': '💡 컨셉·문구 저장', 'build_detail': '🛠 프로그램 상세 제작',
     'prepare_canva_images': '🖼 캔바용 사진 준비', 'list_downloads': '📥 다운로드 폴더 확인', 'attach_detail_images': '🎨 캔바 상세 연결',
     'get_detail_files': '📁 상세 파일 찾기', 'coupang_register': '🛒 쿠팡 등록 요청', 'market_register': '🛍 스마트스토어·11번가 등록 요청',
-    'make_video': '🎬 영상 만들기', 'gemini_detail': '✨ Gemini 상세 작업 만들기', 'photo_detail': '📸 사진으로 상세 자동 제작', 'score_candidate': '📊 소싱 후보 평가', 'list_candidates': '📋 후보 목록', 'make_detail_page': '🧾 쿠팡 기준 상세 제작',
+    'make_video': '🎬 영상 만들기', 'gemini_detail': '✨ Gemini 상세 작업 만들기', 'image_studio': '🖼 이미지 작업실에 사진 넣기', 'photo_detail': '📸 사진으로 상세 자동 제작', 'score_candidate': '📊 소싱 후보 평가', 'list_candidates': '📋 후보 목록', 'make_detail_page': '🧾 쿠팡 기준 상세 제작',
     'browser_tabs': '🗂 크롬 탭 목록', 'browser_open': '🌐 크롬 열기', 'browser_navigate': '🌐 이동', 'browser_screenshot': '📸 화면 보기',
     'browser_read': '📖 페이지 읽기', 'browser_click': '🖱 클릭', 'browser_type': '⌨️ 입력', 'browser_key': '⌨️ 키', 'browser_scroll': '↕️ 스크롤',
     'browser_upload': '📤 파일 올리기', 'browser_wait': '⏳ 기다리기', 'browser_close': '✖️ 탭 닫기',
@@ -673,6 +675,8 @@ def run_program_tool(c, name, a, ch):
         made = run_program_tool(c, 'make_detail_page', {'product_id': p['id']}, ch)
         return {'analysis': {k: res.get(k) for k in ('how', 'main_copy', 'adv_copy', 'cautions', 'coupang_name')}, 'program_detail': made,
                 'design_studio': f"/design?product={p['id']}&new=1&auto=1", 'note': '디자인 제작실 주소를 열면 같은 사진·문구로 15장이 자동 구성돼요 (직접 편집 가능)'}
+    if name == 'image_studio':
+        return HOOKS['image_studio'](c, int(a['product_id']))
     if name == 'gemini_detail':
         return HOOKS['gemini_detail'](c, int(a['product_id']), str(a.get('memo') or ''))
     if name == 'make_video':

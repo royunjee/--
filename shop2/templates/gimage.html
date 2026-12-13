@@ -1,0 +1,109 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.gi-grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.gi-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.gi-it{border:2px solid #e2e8f0;border-radius:12px;background:#fff;overflow:hidden;cursor:pointer;position:relative}
+.gi-it.on{border-color:#2563eb;box-shadow:0 0 0 3px #bfdbfe}.gi-it img{width:100%;aspect-ratio:1;object-fit:contain;background:#f8fafc;display:block}
+.gi-it .cap{padding:6px 8px;font-size:12px;line-height:1.4}.gi-it .cap b{display:block;font-size:13px}
+.gi-it .chk{position:absolute;top:6px;left:6px;background:#2563eb;color:#fff;border-radius:99px;width:24px;height:24px;display:none;align-items:center;justify-content:center;font-weight:800}
+.gi-it.on .chk{display:flex}.gi-it .warn{color:#b91c1c}
+.gi-act{display:flex;gap:4px;flex-wrap:wrap;padding:0 8px 8px}.gi-act a,.gi-act button{font-size:12px;padding:3px 7px}
+.gi-ops{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gi-ops label{display:flex;gap:6px;align-items:flex-start;border:1px solid #e2e8f0;border-radius:10px;padding:7px;font-size:13px;cursor:pointer;font-weight:600}
+.gi-ops label:has(input:checked){border-color:#2563eb;background:#eff6ff}
+.gi-job{padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;margin:8px 0;display:none}
+.gi-panel{position:sticky;top:70px}
+@media(max-width:900px){.gi-grid{grid-template-columns:1fr}.gi-panel{position:static}.gi-lib{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">AI Image</div>
+  <div class="ws-title">🖼 AI 실사 이미지</div>
+  <p class="ws-sub">사진을 올리고 → 고르고 → 작업을 누르면 끝. <b>원본 상품의 형태·봉제선·색·로고·구성품은 그대로</b> 두고 배경·조명·연출만 바꾸게 지시해요. 유료(Gemini) 작업은 장수를 보여 주고 <b>승인</b>을 받아요. 결과는 모두 보관함에 남고, 결과를 다시 골라 이어서 고칠 수 있어요.</p>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+  {% if not has_key or not model %}<div class="ws-note" style="background:#fef3c7;color:#92400e;margin-bottom:12px">⚠️ 유료 AI 작업을 하려면 <a href="/gdetail">✨ Gemini 상세 → ⚙️ Gemini 설정</a>에서 키와 이미지 모델을 넣어 주세요. (무료 작업은 지금 바로 돼요)</div>{% endif %}
+  <div id="giJob" class="gi-job"></div>
+  <div class="gi-grid">
+    <div class="gi-panel">
+      <div class="ws-card"><h3>① 사진 올리기</h3>
+        <form method="post" action="/gimage/upload" enctype="multipart/form-data">
+          <input type="file" name="photos" accept="image/*" multiple>
+          <label>또는 등록된 상품 사진</label><select name="product_id"><option value="">(선택 안 함)</option>{% for p in prods %}<option value="{{ p.id }}">{{ p.sku }} · {{ (p.coupang_name or p.keyword or '')[:30] }}</option>{% endfor %}</select>
+          <label>묶음 이름 (선택)</label><input name="group" placeholder="예) 요가복 네이비">
+          <button class="ws-btn sm" style="margin-top:8px">📤 올리기</button>
+        </form>
+      </div>
+      <div class="ws-card"><h3>② 작업 고르기 <small class="muted">오늘 {{ used }}/{{ daily }}번</small></h3>
+        <div class="gi-ops">{% for k, v in ops.items() %}<label title="{{ v[3] }}"><input type="radio" name="giOp" value="{{ k }}" {{ 'checked' if loop.first }} style="width:auto;margin-top:2px"> {{ v[0] }}</label>{% endfor %}</div>
+        <p class="muted" id="giHelp" style="margin:8px 0 0"></p>
+        <div id="giF-scene" class="gi-f"><label>배경·장면</label><input id="giScene" placeholder="예) 햇살 드는 거실, 요가 스튜디오"></div>
+        <div id="giF-color" class="gi-f"><label>바꿀 색 (실제로 파는 색만)</label><input id="giColor" placeholder="예) 와인색"></div>
+        <div id="giF-view" class="gi-f"><label>각도</label><select id="giView">{% for k, v in views.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div id="giF-model" class="gi-f"><label>모델 설명</label><input id="giModel" placeholder="예) 40대 한국 여성, 자연스러운 미소"></div>
+        <div id="giF-what" class="gi-f"><label>지울 것</label><input id="giWhat" placeholder="예) 바닥 그림자, 가격표"></div>
+        <div id="giF-ratio" class="gi-f"><label>크기·비율</label><select id="giRatio">{% for r in ratios %}<option value="{{ r }}">{{ {'coupang': '쿠팡 780×780', 'naver': '네이버 860×860'}.get(r, r) }}</option>{% endfor %}</select></div>
+        <div id="giF-text" class="gi-f"><label>넣을 문구</label><input id="giText" placeholder="예) 하루 종일 편안한 핏"></div>
+        <div id="giF-pos" class="gi-f"><label>문구 위치</label><select id="giPos"><option value="bottom">아래</option><option value="top">위</option><option value="middle">가운데</option></select></div>
+        <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="ws-btn pri" id="giRun">▶ 고른 사진에 적용</button><span id="giSel" class="muted">고른 사진 0장</span></div>
+      </div>
+    </div>
+    <div class="ws-card"><h3>③ 보관함 <small class="muted">누르면 고르기 · 여러 장 한 번에 가능</small></h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="giGroup" style="width:auto"><option value="">전체 묶음</option></select>
+        <button class="ws-btn sm" id="giNone">고르기 해제</button></div>
+      <div class="gi-lib" id="giLib"><p class="muted">불러오는 중…</p></div>
+    </div>
+  </div>
+</main></div>
+<script>
+const OPS = {{ ops|tojson }}, $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ITEMS = [], SEL = new Set(), timer = null;
+const opNow = () => document.querySelector('input[name=giOp]:checked').value;
+function fields() { const op = opNow(), need = OPS[op][2];
+  document.querySelectorAll('.gi-f').forEach(e => e.style.display = need.includes(e.id.slice(4)) ? 'block' : 'none');
+  $('#giHelp').textContent = OPS[op][3] + (OPS[op][1] ? ' · 유료(장당 Gemini 1회)' : ' · 무료'); }
+document.querySelectorAll('input[name=giOp]').forEach(r => r.onchange = fields); fields();
+function draw() {
+  const g = $('#giGroup').value, groups = [...new Set(ITEMS.map(x => x.group).filter(Boolean))];
+  $('#giGroup').innerHTML = '<option value="">전체 묶음</option>' + groups.map(x => `<option ${x === g ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const rows = ITEMS.filter(x => !g || x.group === g);
+  $('#giLib').innerHTML = rows.map(x => `<div class="gi-it ${SEL.has(x.id) ? 'on' : ''}" data-id="${x.id}"><span class="chk">✓</span>
+    <img src="/gimage/f/${x.file}" loading="lazy" alt=""><div class="cap"><b>${x.op === 'upload' ? '📁 원본' : esc((OPS[x.op] || ['?'])[0])}</b>
+    <span class="${x.match != null && x.match < 60 ? 'warn' : 'muted'}">${esc(x.note || x.size)}</span><br><span class="muted">${esc(x.at.slice(5, 16))}${x.group ? ' · ' + esc(x.group) : ''}</span></div>
+    <div class="gi-act"><a class="ws-btn sm" href="/gimage/f/${x.file}?dl=1">⬇</a><button class="ws-btn sm" data-h>기록</button><button class="ws-btn sm" data-del>🗑</button></div></div>`).join('')
+    || '<p class="muted">아직 사진이 없어요. 왼쪽에서 올려 주세요.</p>';
+  $('#giSel').textContent = `고른 사진 ${SEL.size}장`;
+}
+async function load() { const j = await (await fetch('/gimage/api/items')).json(); ITEMS = j.items; SEL = new Set([...SEL].filter(id => ITEMS.some(x => x.id === id))); draw(); job(j.job); }
+function job(jb) {
+  const el = $('#giJob'); if (!jb || !jb.state) { el.style.display = 'none'; return; }
+  el.style.display = 'block';
+  el.textContent = jb.state === 'running' ? `⏳ ${jb.msg} — 화면을 닫아도 서버에서 계속해요` : `✅ ${jb.op}: ${jb.msg}${(jb.errors || []).length ? ' · ' + jb.errors.join(' / ') : ''}`;
+  clearTimeout(timer); if (jb.state === 'running') timer = setTimeout(load, 2500);
+}
+$('#giGroup').onchange = draw;
+$('#giNone').onclick = () => { SEL.clear(); draw(); };
+$('#giLib').onclick = async e => {
+  const box = e.target.closest('.gi-it'); if (!box) return; const id = box.dataset.id;
+  if (e.target.closest('a')) return;
+  if (e.target.closest('[data-del]')) { if (confirm('이 사진을 지울까요?')) { await fetch('/gimage/api/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); SEL.delete(id); load(); } return; }
+  if (e.target.closest('[data-h]')) { const h = await (await fetch('/gimage/api/history/' + id)).json(); alert('만든 순서\n' + h.map((x, i) => `${i + 1}. ${x.op}${x.note ? ' — ' + x.note : ''}`).join('\n')); return; }
+  SEL.has(id) ? SEL.delete(id) : SEL.add(id); draw();
+};
+async function post(body) { return (await fetch('/gimage/api/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json(); }
+$('#giRun').onclick = async () => {
+  if (!SEL.size) return alert('보관함에서 사진을 먼저 눌러 골라 주세요');
+  const op = opNow(), params = { scene: $('#giScene').value, color: $('#giColor').value, view: $('#giView').value, model: $('#giModel').value,
+    what: $('#giWhat').value, ratio: $('#giRatio').value, text: $('#giText').value, pos: $('#giPos').value };
+  const body = { ids: [...SEL], op, params };
+  let r = await post(body);
+  if (r.need_approval) {
+    const t = r.estimate;
+    if (!confirm(`Gemini 유료 이미지 ${t.image}장 (${OPS[op][0]})${t.note ? '\n⚠️ ' + t.note : ''}\n\n진행할까요?`)) return;
+    r = await post(Object.assign(body, { approve: true }));
+  }
+  if (r.error) return alert('⚠️ ' + r.error);
+  SEL.clear(); job(r.job); setTimeout(load, 800);
+};
+load();
+</script>
+{% endblock %}

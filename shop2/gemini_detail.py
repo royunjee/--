@@ -190,9 +190,9 @@ def _json_of(parts):
     return json.loads(m.group(0))
 
 
-def gen_image(key, model, ref_paths, prompt, aspect='1:1', post=None):
+def gen_image(key, model, ref_paths, prompt, aspect='1:1', post=None, preserve=None):
     """원본 사진(들) + 지시 → 새 이미지 bytes. 원본 보존 규칙을 항상 앞에 붙여요."""
-    parts = [{'text': PRESERVE + '\n[연출 지시]\n' + str(prompt or '깨끗한 스튜디오 배경의 상품 사진')[:1500]}]
+    parts = [{'text': (PRESERVE if preserve is None else preserve) + '\n[연출 지시]\n' + str(prompt or '깨끗한 스튜디오 배경의 상품 사진')[:1500]}]
     parts += [{'inlineData': {'mimeType': 'image/jpeg', 'data': _b64(p)}} for p in ref_paths[:3]]
     gen = {'responseModalities': ['TEXT', 'IMAGE'], 'imageConfig': {'aspectRatio': aspect}}
     try:

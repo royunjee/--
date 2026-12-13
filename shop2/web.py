@@ -5606,3 +5606,102 @@ def gdetail_for_agent(c, product_id, memo=''):
 
 
 ag.HOOKS['gemini_detail'] = gdetail_for_agent
+
+
+# ═══════════════════════════════════════════════ 🖼 AI 실사 이미지 작업실 (v119)
+from . import image_studio as ist  # noqa: E402
+
+
+@app.get('/gimage')
+async def gimage_page(request: Request):
+    c = conn()
+    s = gd.get_settings(c)
+    return page('gimage.html', ws_on='/gimage', ops=ist.OPS, views=ist.VIEWS, ratios=list(ist.RATIOS), has_key=bool(_gd_key()),
+                model=s['image_model'], used=gd.usage_today(c), daily=s['daily_max'], prods=db.all_products(c), msg=request.query_params.get('msg', ''))
+
+
+@app.post('/gimage/upload')
+async def gimage_upload(request: Request):
+    f = await request.form()
+    files = []
+    for u in (f.getlist('photos') if hasattr(f, 'getlist') else []):
+        if hasattr(u, 'read'):
+            data = await u.read()
+            if 0 < len(data) <= 25 * 1048576:
+                files.append((u.filename or 'p.jpg', data))
+    pid_ = str(f.get('product_id') or '')
+    p = db.get(conn(), int(pid_)) if pid_.isdigit() else None
+    if p and not files:
+        files = [(x.name, x.read_bytes()) for x in _photo_paths(p.get('images') or [])]
+    group = ist.safe_group(f.get('group') or (p and (p.get('coupang_name') or p.get('keyword'))) or '')
+    try:
+        n = len(ist.upload(files, group))
+    except ValueError as e:
+        return back('/gimage', str(e))
+    return back('/gimage', f'사진 {n}장을 보관함에 넣었어요. 사진을 고르고 작업을 골라 주세요.')
+
+
+@app.get('/gimage/api/items')
+async def gimage_items():
+    return JSONResponse({'items': list(reversed(ist.items()))[:400], 'job': ist.JOB})
+
+
+@app.get('/gimage/f/{name}')
+async def gimage_file(name: str, dl: str = ''):
+    p = ist.base_dir() / 'img' / Path(name).name
+    if not re.fullmatch(r'[0-9a-f]{10}\.jpg', p.name) or not p.is_file():
+        return PlainTextResponse('not found', 404)
+    return FileResponse(p, media_type='image/jpeg', filename=p.name if dl else None)
+
+
+@app.get('/gimage/api/history/{iid}')
+async def gimage_history(iid: str):
+    return JSONResponse(ist.history(iid))
+
+
+@app.post('/gimage/api/delete')
+async def gimage_delete(request: Request):
+    j = await request.json()
+    return JSONResponse({'ok': ist.delete(str(j.get('id') or ''))})
+
+
+@app.post('/gimage/api/run')
+async def gimage_run(request: Request):
+    """유료 작업은 approve=true 가 있어야 실행 (먼저 예상 장수 안내)."""
+    j = await request.json()
+    c = conn()
+    ids = [str(x) for x in (j.get('ids') or []) if ist.get(str(x))][:20]
+    op = str(j.get('op') or '')
+    if not ids:
+        return JSONResponse({'error': '사진을 먼저 골라 주세요'}, 400)
+    try:
+        est = ist.estimate(ids, op)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 400)
+    if est['image'] and j.get('approve') is not True:
+        return JSONResponse({'need_approval': True, 'estimate': est})
+    key, s, err = _gd_need(c)
+    if est['image'] and (not key or not s['image_model']):
+        return JSONResponse({'error': err or 'Gemini 이미지 모델을 골라 주세요'}, 400)
+    params = j.get('params') if isinstance(j.get('params'), dict) else {}
+    try:
+        job = ist.run_batch(ids, op, params, conn, key, s['image_model'])
+    except RuntimeError as e:
+        return JSONResponse({'error': str(e)}, 409)
+    if est['image']:
+        db.log(c, 'INFO', 'gimage', f"AI 이미지 {ist.OPS[op][0]} {len(ids)}장 승인 실행")
+    return JSONResponse({'ok': True, 'job': job})
+
+
+def gimage_for_agent(c, product_id):
+    """AI 작업 도구: 상품 사진을 이미지 작업실 보관함에 넣기만 (무료). 유료 편집은 사장님이 화면에서 승인."""
+    p = db.get(c, int(product_id))
+    if not p:
+        raise ValueError('상품을 찾을 수 없어요')
+    files = [(x.name, x.read_bytes()) for x in _photo_paths(p.get('images') or [])]
+    rows = ist.upload(files, ist.safe_group(p.get('coupang_name') or p.get('keyword') or p['sku']))
+    return {'ok': True, 'url': '/gimage', 'photos': len(rows),
+            'note': '보관함에 넣었어요. 배경·모델 착용 등 AI 편집은 유료라 사장님이 /gimage 에서 사진을 고르고 [승인]을 눌러야 해요. 해상도·비율·문구 넣기는 무료.'}
+
+
+ag.HOOKS['image_studio'] = gimage_for_agent
