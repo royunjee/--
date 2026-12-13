@@ -56,7 +56,7 @@ class ServerGate:
             return await _send(send, 200, 'ok')
         if not pw:
             if server_mode():   # 인터넷 서버인데 비밀번호가 없으면 아무나 들어오니까 막아요
-                return await _send(send, 503, _page('서버 비밀번호(SHOP_PASSWORD)가 아직 없어요. Render → shop-ai → Environment 에서 SHOP_PASSWORD 를 넣고 저장해 주세요.').replace('<input type="password" name="pw" autofocus autocomplete="current-password"><button>들어가기</button>', ''))
+                return await _send(send, 200, _page('서버 비밀번호(SHOP_PASSWORD)가 아직 없어요. Render → shop-ai → Environment 에서 SHOP_PASSWORD 를 넣고 저장해 주세요.').replace('<input type="password" name="pw" autofocus autocomplete="current-password"><button>들어가기</button>', ''))
             return await self.app(scope, receive, send)
         cookies = {}
         for k, v in scope.get('headers') or []:
