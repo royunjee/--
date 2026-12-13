@@ -220,3 +220,34 @@ def test_leftover_chrome_is_reused_or_replaced(browser):
     assert b3.running() and b3.proc is not None
     assert old.wait(10) is not None   # 예전 크롬은 꺼짐
     b3.stop()
+
+
+def test_tunnel_and_phone_gate(server, monkeypatch, tmp_path):  # noqa: F811
+    """🌍 휴대폰에서 쓰기: 터널 주소 만들기 + 터널로 온 요청은 '이 PC'로 보지 않고 열쇠가 있어야 통과."""
+    import os
+    import requests
+    url, web = server
+    monkeypatch.setenv('SHOP2_TUNNEL_DIR', str(tmp_path))
+    monkeypatch.setenv('SHOP2_MOBILE_FLAG', str(tmp_path / 'mobile_on'))
+    fake = web.tn.bin_path()
+    fake.write_text('#!/bin/sh\necho "INF |  https://abc-def-1.trycloudflare.com  |" 1>&2\nsleep 30\n#' + 'x' * 1_100_000 + '\n')
+    os.chmod(fake, 0o755)
+    assert web.tn.start(8600) == 'https://abc-def-1.trycloudflare.com'
+    assert web.tn.status()['running'] and web.tn.is_on()
+    st = requests.get(url + '/api/tunnel').json()
+    assert st['key_url'].startswith('https://abc-def-1.trycloudflare.com/m/')
+    phone = {'cf-connecting-ip': '203.0.113.9'}
+    r = requests.get(url + '/agent', headers=phone, allow_redirects=False)
+    assert r.status_code == 403   # 열쇠 없으면 못 들어옴
+    assert requests.post(url + '/api/tunnel', json={'on': False}, headers=phone).status_code in (403,)
+    tok = st['key_url'].rsplit('/m/', 1)[1]
+    s = requests.Session()
+    r = s.get(url + '/m/' + tok, headers=phone, allow_redirects=False)
+    assert r.status_code == 303
+    r = s.get(url + '/agent', headers=phone)
+    assert r.status_code == 200 and 'AI 작업' in r.text   # 열쇠로 들어온 휴대폰은 AI 작업도 됨
+    assert s.post(url + '/api/tunnel', json={'on': False}, headers=phone).status_code == 403   # 켜고 끄기는 PC에서만
+    web.tn.stop()
+    assert not web.tn.is_on()
+    r = s.get(url + '/agent', headers=phone)
+    assert r.status_code == 403   # 끄면 휴대폰 접속 끊김

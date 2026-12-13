@@ -50,6 +50,20 @@ def new_token():
     return secrets.token_urlsafe(9).replace('-', 'x').replace('_', 'y')[:10]
 
 
+def real_host(scope):
+    """실제로 접속한 기기 주소. 터널(Cloudflare)로 들어오면 127.0.0.1 로 보이니 터널이 붙여 준 진짜 주소를 씀."""
+    h = dict((k.lower(), v) for k, v in (scope.get('headers') or []))
+    for k in (b'cf-connecting-ip', b'x-forwarded-for'):
+        if h.get(k):
+            return h[k].decode('latin-1').split(',')[0].strip() or 'tunnel'
+    return (scope.get('client') or ('', 0))[0]
+
+
+def tunnel_on():
+    from . import tunnel
+    return tunnel.is_on()
+
+
 class MobileGate:
     """맥 밖에서 온 요청은 열쇠 쿠키가 있을 때만 통과 (순수 ASGI)."""
 
@@ -59,11 +73,11 @@ class MobileGate:
     async def __call__(self, scope, receive, send):
         if scope['type'] != 'http' or os.environ.get('SHOP_SERVER') == '1':   # v118 인터넷 서버: 비밀번호 로그인이 지킴
             return await self.app(scope, receive, send)
-        host = (scope.get('client') or ('', 0))[0]
+        host = real_host(scope)
         if host in LOCAL:
             return await self.app(scope, receive, send)
-        if not is_on():
-            return await _page(send, 403, '📱 휴대폰으로 보기가 꺼져 있어요', '맥의 쇼핑몰 → 📱 휴대폰 화면에서 켜 주세요.')
+        if not is_on() and not tunnel_on():
+            return await _page(send, 403, '📱 휴대폰으로 보기가 꺼져 있어요', 'PC의 쇼핑몰 → 📱 휴대폰에서 쓰기 화면에서 켜 주세요.')
         if _fails.get(host, (0, 0))[0] >= 20 and time.time() - _fails[host][1] < 3600:
             return await _page(send, 429, '⛔ 잠시 막혔어요', '틀린 열쇠를 너무 많이 넣었어요. 1시간 뒤 다시 해 주세요.')
         tok = self.token_fn() or ''
@@ -74,7 +88,7 @@ class MobileGate:
                 return await _redirect(send, '/', f'{COOKIE}={tok}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax')
             n, _ = _fails.get(host, (0, 0))
             _fails[host] = (n + 1, time.time())
-            return await _page(send, 403, '🔑 열쇠가 맞지 않아요', '맥의 📱 휴대폰 화면에 나온 주소를 그대로 열어 주세요.')
+            return await _page(send, 403, '🔑 열쇠가 맞지 않아요', 'PC의 📱 휴대폰에서 쓰기 화면에 나온 QR·주소를 그대로 열어 주세요.')
         ck = SimpleCookie()
         for k, v in scope.get('headers') or []:
             if k == b'cookie':
@@ -85,7 +99,7 @@ class MobileGate:
         got = ck.get(COOKIE).value if ck.get(COOKIE) else ''
         if tok and got and secrets.compare_digest(got, tok):
             return await self.app(scope, receive, send)
-        return await _page(send, 403, '🔑 열쇠 주소로 들어와 주세요', '맥의 쇼핑몰 → 📱 휴대폰 화면에 나온 주소를 휴대폰에서 한 번 열면 30일 동안 그냥 열려요.')
+        return await _page(send, 403, '🔑 열쇠 주소로 들어와 주세요', 'PC의 쇼핑몰 → 📱 휴대폰에서 쓰기 화면의 QR을 휴대폰으로 한 번 찍으면 30일 동안 그냥 열려요.')
 
 
 async def _page(send, code, title, body):

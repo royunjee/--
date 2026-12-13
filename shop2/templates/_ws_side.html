@@ -1,6 +1,6 @@
 <aside class="ws-side">
   <div class="brand"><b>🛒 내 쇼핑몰</b><small>SELLER WORKSPACE</small></div>
-  {% for u, n in [('/hub','🏠 홈'),('/agent','🤖 AI 작업'),('/autoreg','🚀 자동 상품등록'),('/gdetail','✨ Gemini 상세'),('/gimage','🖼 AI 실사 이미지'),('/cloud','☁️ 원격 화면'),('/design','🎨 디자인 제작실'),('/video','🎬 영상 제작실'),('/today','📋 오늘 할 일'),('/best','🔥 잘 팔리는 상품'),('/studio','🧩 상품 작업실'),('/canva','🎨 상세 템플릿·캔바'),('/','📋 상품 목록'),('/hub/china','🇨🇳 차이나꾹'),('/buy','🛒 구매 목록'),('/shipments','📦 대량발주·배송'),('/rocket','🚀 로켓그로스 입고·배송'),('/hub/coupang','🛒 쿠팡 상황실'),('/coupang/winner','🏆 위너 가격'),('/calc','🧮 마진 계산'),('/market-hub','🌐 마켓 통합')] %}<a href="{{ u }}" class="{{ 'on' if ws_on == u }}">{{ n }}</a>{% endfor %}
+  {% for u, n in [('/hub','🏠 홈'),('/agent','🤖 AI 작업'),('/autoreg','🚀 자동 상품등록'),('/gdetail','✨ Gemini 상세'),('/gimage','🖼 AI 실사 이미지'),('/cloud','☁️ 원격 화면'),('/mobile','📱 휴대폰에서 쓰기'),('/design','🎨 디자인 제작실'),('/video','🎬 영상 제작실'),('/today','📋 오늘 할 일'),('/best','🔥 잘 팔리는 상품'),('/studio','🧩 상품 작업실'),('/canva','🎨 상세 템플릿·캔바'),('/','📋 상품 목록'),('/hub/china','🇨🇳 차이나꾹'),('/buy','🛒 구매 목록'),('/shipments','📦 대량발주·배송'),('/rocket','🚀 로켓그로스 입고·배송'),('/hub/coupang','🛒 쿠팡 상황실'),('/coupang/winner','🏆 위너 가격'),('/calc','🧮 마진 계산'),('/market-hub','🌐 마켓 통합')] %}<a href="{{ u }}" class="{{ 'on' if ws_on == u }}">{{ n }}</a>{% endfor %}
   <div class="sep"></div>
   {% for u, n in [('/mboard','🛍 마켓 상황판'),('/money','💰 자금 관리'),('/plan','🗺 판로 확장 전략'),('/settings','⚙️ 설정'),('/hub-classic','▦ 예전 통합 작업실')] %}<a href="{{ u }}" class="{{ 'on' if ws_on == u }}">{{ n }}</a>{% endfor %}
 </aside>

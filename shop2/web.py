@@ -2803,19 +2803,48 @@ def _restart_soon():
                                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)).start()
 
 
+from . import tunnel as tn  # noqa: E402
+
+
+@app.post('/api/tunnel')
+async def tunnel_set(request: Request):
+    """🌍 어디서나 휴대폰으로: 켜기/끄기 (PC에서만)."""
+    if os.environ.get('SHOP_SERVER') == '1' or mob.real_host(request.scope) not in mob.LOCAL:
+        return JSONResponse({'error': 'PC에서만 켜고 끌 수 있어요.'}, 403)
+    j = await request.json()
+    if j.get('on'):
+        tn.start_bg(int(os.environ.get('PORT') or 8600))
+    else:
+        tn.stop()
+    return JSONResponse(tn.status())
+
+
+@app.get('/api/tunnel')
+async def tunnel_get(request: Request):
+    if mob.real_host(request.scope) not in mob.LOCAL:
+        return JSONResponse({'error': 'PC에서만'}, 403)
+    st = tn.status()
+    st['key_url'] = (st['url'] + '/m/' + mobile_token()) if st['url'] else ''
+    return JSONResponse(st)
+
+
+tn.autostart()
+
+
 @app.get('/mobile')
 async def mobile_page(request: Request):
     ip = mob.lan_ip()
     tok = mobile_token()
-    host = (request.client.host if request.client else '')
+    host = mob.real_host(request.scope)
     return page('mobile.html', on=mob.is_on(), ip=ip, url=f'http://{ip}:8600/m/{tok}' if ip else '', local=host in mob.LOCAL,
-                live=host not in mob.LOCAL or request.url.hostname not in ('127.0.0.1', 'localhost'), msg=request.query_params.get('msg', ''))
+                live=host not in mob.LOCAL or request.url.hostname not in ('127.0.0.1', 'localhost'), msg=request.query_params.get('msg', ''),
+                tun=tn.status(), tok=tok, ws_on='/mobile')
 
 
 @app.post('/mobile/set')
 async def mobile_set(request: Request):
-    if (request.client.host if request.client else '') not in mob.LOCAL:
-        return back('/mobile', '켜고 끄기는 맥에서만 할 수 있어요.')
+    if mob.real_host(request.scope) not in mob.LOCAL:
+        return back('/mobile', '켜고 끄기는 PC에서만 할 수 있어요.')
     f = await request.form()
     c = conn()
     if f.get('new_token'):
@@ -4744,7 +4773,10 @@ def _local(request):
     """AI 작업은 크롬 조작·내 PC 파일을 다루므로 이 PC에서만 (휴대폰 보기에서는 막음)."""
     if os.environ.get('SHOP_SERVER') == '1':   # v118 인터넷 서버: 비밀번호로 들어온 사람만 여기까지 옴
         return True
-    return (request.client.host if request.client else '') in ('127.0.0.1', '::1', 'localhost', 'testclient')
+    if mob.real_host(request.scope) in ('127.0.0.1', '::1', 'localhost', 'testclient'):
+        return True
+    # v120: 휴대폰 — 열쇠 주소로 들어온 기기만 여기까지 옴(MobileGate)이라 AI 작업·원격 화면도 쓸 수 있게
+    return mob.is_on() or mob.tunnel_on()
 
 
 @app.get('/agent')
