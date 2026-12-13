@@ -264,6 +264,13 @@ TOOLS = [
     {'name': 'pc_open', 'description': '웹 주소·파일·폴더 열기, 또는 프로그램 이름으로 실행(윈도우 시작 메뉴 검색). 예: 캡컷, 엑셀, C:\\Users\\사장님\\Desktop',
      'parameters': _obj({'target': S}, ['target'])},
     {'name': 'pc_wait', 'description': '몇 초 기다린 뒤 화면 캡처 (영상 내보내기·프로그램 로딩).', 'parameters': _obj({'seconds': N}, ['seconds'])},
+    {'name': 'edit_video', 'description': '🎬 대본 → 영상 짜집기 (MP4 · 무료 FFmpeg). 사장님 영상·사진 파일을 대본 줄마다 잘라 붙이고 자막·음악을 넣음. '
+                   'files 는 list_downloads·get_detail_files·prepare_canva_images 경로. scenes 를 주면 그대로(file·start초·sec초·text), 없으면 script 줄마다 files 를 차례로 씀. '
+                   '쓸 수 있는 영상: 사장님이 찍은 것·공급처가 준 상품 영상·사용 허락받은 것만 (남의 SNS 영상 재사용 금지).',
+     'parameters': _obj({'script': dict(S, description='대본 (한 줄 = 한 장면 자막)'), 'files': ARR_S,
+                         'scenes': {'type': 'array', 'items': {'type': 'object', 'properties': {'file': S, 'start': N, 'sec': N, 'text': S}}},
+                         'ratio': dict(S, description='shorts(세로·기본)·square·wide'), 'music': dict(S, description='영상 제작실에 올린 음악 파일 이름 (선택)'),
+                         'keep_audio': dict(B, description='원본 영상 소리 살리기'), 'title': S})},
     {'name': 'make_imspeed_xls', 'description': "구매 목록(🛒 구매 목록 화면)으로 아이엠스피드 [엑셀등록]용 .xls 파일을 만들고 서버 경로를 돌려줌 (cloud_upload 로 올림). kind: buy(구매대행)·ship(배송대행).",
      'parameters': _obj({'kind': S})},
     # ---- ☁️ 클라우드 브라우저 (인터넷 서버 안의 크롬 · 사장님 PC 꺼져도 됨)
@@ -294,7 +301,7 @@ LABELS = {
     'browser_upload': '📤 파일 올리기', 'browser_wait': '⏳ 기다리기', 'browser_close': '✖️ 탭 닫기',
     'pc_screenshot': '🖥 PC 화면 보기', 'pc_click': '🖱 PC 클릭', 'pc_type': '⌨️ PC 입력', 'pc_key': '⌨️ PC 키', 'pc_scroll': '↕️ PC 스크롤',
     'pc_drag': '✋ PC 끌어놓기', 'pc_open': '📂 PC 열기', 'pc_wait': '⏳ PC 기다리기',
-    'make_imspeed_xls': '📄 아이엠스피드 엑셀 만들기', 'cloud_open': '☁️ 클라우드 크롬 열기', 'cloud_screenshot': '☁️ 화면 보기', 'cloud_read': '☁️ 페이지 읽기', 'cloud_click': '☁️ 클릭',
+    'make_imspeed_xls': '📄 아이엠스피드 엑셀 만들기', 'edit_video': '🎬 대본대로 영상 짜집기', 'cloud_open': '☁️ 클라우드 크롬 열기', 'cloud_screenshot': '☁️ 화면 보기', 'cloud_read': '☁️ 페이지 읽기', 'cloud_click': '☁️ 클릭',
     'cloud_type': '☁️ 입력', 'cloud_key': '☁️ 키', 'cloud_scroll': '☁️ 스크롤', 'cloud_back': '☁️ 뒤로', 'cloud_tabs': '☁️ 탭 목록',
     'cloud_switch_tab': '☁️ 탭 바꾸기', 'cloud_dialog': '☁️ 확인창', 'cloud_upload': '☁️ 파일 올리기', 'cloud_wait': '☁️ 기다리기',
 }
@@ -324,6 +331,8 @@ CLOUD_RULES = '''
  · 네이버 스마트스토어: https://sell.smartstore.naver.com → 상품관리 → 상품 등록 → 같은 순서 → [저장하기]는 승인 후.
  · 지마켓·옥션: https://www.esmplus.com → 상품등록 → 같은 순서 → [등록]은 승인 후.
  · 칸을 다 채우면 cloud_screenshot 으로 확인하고 사장님께 빠진 칸을 한 줄로 알려 준다. 판매가는 프로그램에 저장된 값만 쓴다(지어내지 않음).
+[대본 영상] "이 영상들로 대본대로 만들어줘" → list_downloads 로 영상 찾기 → 대본을 장면(한 줄 10~25자)으로 나눠 사장님께 한 번 보여 주고 → edit_video → 결과 주소 알려 주기.
+ · 영상 재료는 사장님이 찍은 것·공급처(1688 등) 상품 영상·사용 허락받은 것만. 샤오홍슈·틱톡·유튜브 등 남의 영상을 내려받아 판매 영상에 다시 쓰는 일은 하지 않는다 (저작권). 그런 곳은 유행·구성·대본 참고용으로 보기만 한다.
 [아이엠스피드] make_imspeed_xls 로 엑셀 생성 → 네이버에서 '아이엠스피드' 검색해 공식 사이트 로그인 화면(사장님 로그인) → 구매대행/배송대행 [엑셀등록] 화면에서 cloud_upload → 화면에 나온 줄 수·금액을 사장님께 보여 주고 [신청]은 승인 후.
 [Gemini 웹으로 상세 이미지] Gemini API 키가 없으면 https://gemini.google.com (사장님 구글 로그인) → prepare_canva_images 경로를 cloud_upload → 상세 이미지 요청 → 결과 이미지 [다운로드] → list_downloads → attach_detail_images 로 상품에 연결.
 '''
@@ -613,7 +622,7 @@ def run_program_tool(c, name, a, ch):
         for d in downloads_dirs():
             for f in d.iterdir():
                 try:
-                    if f.is_file() and f.suffix.lower() in IMG_EXT + ('.zip',) and f.stat().st_mtime >= since:
+                    if f.is_file() and f.suffix.lower() in IMG_EXT + ('.zip', '.webp', '.mp4', '.mov', '.m4v', '.webm', '.mkv') and f.stat().st_mtime >= since:
                         rows.append((f.stat().st_mtime, f))
                 except OSError:
                     pass
@@ -644,6 +653,12 @@ def run_program_tool(c, name, a, ch):
             saved.append({'file': row['stored'], 'w': row['width'], 'h': row['height']})
         db.log(c, 'INFO', 'agent', f'캔바 상세 {len(saved)}장 연결', p['sku'])
         return {'ok': True, 'images': saved, 'preview': f"/content/preview/{p['id']}"}
+    if name == 'edit_video':
+        files = [str(f) for f in (a.get('files') or [])] + [str((x or {}).get('file') or '') for x in (a.get('scenes') or [])]
+        bad = [f for f in files if f and not _allowed(f)]
+        if bad:
+            return {'error': '이 파일은 쓸 수 없어요 (다운로드 폴더·프로그램 폴더 파일만): ' + ', '.join(bad[:3])}
+        return HOOKS['edit_video'](c, a)
     if name == 'make_imspeed_xls':
         return HOOKS['imspeed_xls'](c, 'ship' if a.get('kind') == 'ship' else 'buy')
     if name == 'get_detail_files':

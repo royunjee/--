@@ -5854,3 +5854,26 @@ def imspeed_for_agent(c, kind):
 
 
 ag.HOOKS['imspeed_xls'] = imspeed_for_agent
+
+
+def edit_video_for_agent(c, a):
+    """AI 도구: 대본 → 영상 짜집기 (무료 FFmpeg)."""
+    from . import clipedit as ce
+    ratio = a.get('ratio') if a.get('ratio') in vs.SIZES else 'shorts'
+    scenes = [x for x in (a.get('scenes') or []) if isinstance(x, dict) and x.get('file')]
+    if not scenes:
+        lines = [t for t in str(a.get('script') or '').splitlines() if t.strip()]
+        scenes = ce.auto_scenes(lines, a.get('files') or [])
+    if not scenes:
+        return {'error': '대본(script)과 영상·사진 파일(files)이 필요해요.'}
+    mp = (VDIR / 'music' / Path(str(a.get('music') or '')).name) if a.get('music') else None
+    name = f"edit_{vs.safe_name(a.get('title') or 'video')}_{ratio}_{vs.stamp()}.mp4"
+    r = ce.make(scenes, VDIR / name, ratio, mp if mp and mp.exists() else None, bool(a.get('keep_audio')))
+    if r.get('ok'):
+        r['url'] = '/video/file/' + name
+        r.pop('path', None)
+        db.log(c, 'info', '영상', f"대본 영상 {r['scenes']}장면 {r['seconds']}초")
+    return r
+
+
+ag.HOOKS['edit_video'] = edit_video_for_agent

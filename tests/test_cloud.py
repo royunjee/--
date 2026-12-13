@@ -140,3 +140,21 @@ def test_imspeed_tool_and_server_tools(server, monkeypatch):  # noqa: F811
     assert '판매요청' in web.ag.CLOUD_RULES and '아이엠스피드' in web.ag.CLOUD_RULES
     monkeypatch.setenv('SHOP_CLOUD_BROWSER', '1')
     assert any('downloads' in str(d) for d in web.ag.downloads_dirs())
+
+
+def test_edit_video_from_script(tmp_path):
+    from shop2 import clipedit as ce, video as v
+    ff = v.find_ffmpeg()
+    if not ff or not v.find_font():
+        pytest.skip('ffmpeg/글꼴 없음')
+    import subprocess
+    clip = tmp_path / 'a.mp4'
+    subprocess.run([ff, '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=30', '-t', '5', '-pix_fmt', 'yuv420p', str(clip)], check=True)
+    from PIL import Image
+    Image.new('RGB', (800, 800), (200, 80, 80)).save(tmp_path / 'b.jpg')
+    sc = ce.auto_scenes(['편안한 요가복', '늘어나는 원단', '지금 만나보세요'], [str(clip), str(tmp_path / 'b.jpg')], ff)
+    assert len(sc) == 3 and sc[2]['start'] > 0   # 같은 영상은 이어지는 부분부터
+    r = ce.make(sc, tmp_path / 'out.mp4', 'shorts')
+    assert r['ok'], r
+    w, h, secs = v.probe(ff, tmp_path / 'out.mp4')
+    assert (w, h) == (1080, 1920) and abs(secs - r['seconds']) < 0.6
