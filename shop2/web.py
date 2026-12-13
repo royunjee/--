@@ -4758,6 +4758,44 @@ async def agent_page(request: Request):
                 request_pid=request.query_params.get('pid', ''))
 
 
+@app.post('/agent/quickkey')
+async def agent_quickkey(request: Request):
+    """v120: 키 하나만 붙여 넣으면 종류를 알아서 고르고 저장 (Gemini 키는 ✨ Gemini 상세에도 같이 쓰임)."""
+    import keystore
+    if not _local(request):
+        return back('/hub', '이 PC에서만 바꿀 수 있어요.')
+    f = await request.form()
+    k = re.sub(r'\s+', '', str(f.get('key') or ''))
+    if len(k) < 20:
+        return back('/agent', '키가 너무 짧아요. 복사한 키 전체를 붙여 넣어 주세요.')
+    pid = 'claude' if k.startswith('sk-ant-') else 'openai' if k.startswith('sk-') else 'gemini'
+    pv = ag.PROVIDERS[pid]
+    try:
+        keystore.save_checked(pv['service'], {pv['key']: k})
+    except Exception as e:  # noqa: BLE001
+        return back('/agent', f'키 저장 실패: {str(e)[:100]}')
+    c = conn()
+    s = ag.settings(c)
+    s['provider'] = pid
+    note = ''
+    if pid == 'gemini':
+        try:
+            from starlette.concurrency import run_in_threadpool
+            ms = await run_in_threadpool(lambda: gd.list_models(k))
+            names = [m['name'] for m in (ms.get('text') or [])]
+            gs = gd.get_settings(c)
+            if not gs.get('text_model') or not gs.get('image_model'):   # ✨ Gemini 상세·AI 실사 이미지 모델도 같이 골라 둠
+                gd.save_settings(c, {k: v for k, v in gd.pick_defaults(ms).items() if v and not gs.get(k)})
+            if names:
+                pick = next((n for n in names if 'flash' in n and 'lite' not in n), names[0])
+                s['gemini_model'] = pick
+                note = f' · 확인 완료 (모델 {pick})'
+        except Exception as e:  # noqa: BLE001
+            note = f' · ⚠️ 구글이 이 키를 받지 않았어요 ({str(e)[:80]}). 키를 다시 복사해 주세요'
+    db.set_setting(c, 'agent', s)
+    return back('/agent', f"{pv['이름']} 키를 저장했어요{note}. 이제 아래 채팅에 할 일을 쓰세요.")
+
+
 @app.post('/agent/settings')
 async def agent_settings_save(request: Request):
     import keystore
@@ -5877,3 +5915,66 @@ def edit_video_for_agent(c, a):
 
 
 ag.HOOKS['edit_video'] = edit_video_for_agent
+
+
+# ═══════════════════════════════════════════════ ⬆ 최신 버전 (v120) — 버튼 한 번으로 GitHub 최신 프로그램 받기 (상품·설정·키는 그대로)
+UPDATE = {'state': '', 'msg': ''}
+UPDATE_URL = os.environ.get('SHOP2_UPDATE_URL', 'https://codeload.github.com/royunjee/--/zip/refs/heads/main')
+_KEEP = {'media', '.venv', 'logs', 'cloudbrowser', '.git', '__pycache__', 'captures_chinaggook', 'tests'}
+
+
+def _do_update():
+    import io as _i
+    import shutil
+    import subprocess
+    import sys
+    import zipfile as _z
+    import requests
+    try:
+        UPDATE.update(state='run', msg='최신 프로그램 내려받는 중…')
+        r = requests.get(UPDATE_URL, timeout=120)
+        r.raise_for_status()
+        z = _z.ZipFile(_i.BytesIO(r.content))
+        top = z.namelist()[0].split('/')[0]
+        if not any(n.startswith(top + '/shop2/web.py') for n in z.namelist()):
+            raise RuntimeError('받은 파일이 쇼핑몰 프로그램이 아니에요')
+        n = 0
+        for info in z.infolist():
+            rel = info.filename[len(top) + 1:]
+            if not rel or info.is_dir():
+                continue
+            parts = rel.split('/')
+            if parts[0] in _KEEP or rel.endswith(('.sqlite3', '.json')) and '/' not in rel:
+                continue
+            dst = BASE / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, open(dst, 'wb') as out:
+                shutil.copyfileobj(src, out)
+            n += 1
+        UPDATE.update(msg=f'파일 {n}개를 바꿨어요. 부품 확인 중…')
+        req = BASE / ('requirements_windows.txt' if os.name == 'nt' else 'requirements.txt')
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--disable-pip-version-check', '-r', str(req)], timeout=900)
+        if os.environ.get('SHOP2_LOOP') == '1':
+            UPDATE.update(state='restart', msg='다시 켜는 중… 10초 뒤 화면이 새로 열려요.')
+            threading.Timer(1.5, lambda: os._exit(0)).start()
+        else:
+            UPDATE.update(state='done', msg='다 받았어요. 프로그램 창을 닫고 다시 켜 주세요 (바탕화면 [쇼핑몰켜기]).')
+    except Exception as e:  # noqa: BLE001
+        UPDATE.update(state='error', msg='최신 버전 받기 실패: ' + str(e)[:200])
+
+
+@app.post('/api/update')
+async def update_start(request: Request):
+    if os.environ.get('SHOP_SERVER') == '1':
+        return JSONResponse({'state': 'error', 'msg': '인터넷 서버는 GitHub에 올리면 자동으로 바뀌어요.'})
+    if not _local(request):
+        return JSONResponse({'state': 'error', 'msg': '이 PC에서만 할 수 있어요.'}, 403)
+    if UPDATE['state'] != 'run':
+        threading.Thread(target=_do_update, daemon=True).start()
+        UPDATE.update(state='run', msg='시작했어요…')
+    return JSONResponse(UPDATE)
+
+
+@app.get('/api/update')
+async def update_status():
+    return JSONResponse(dict(UPDATE, version=APP_VERSION))

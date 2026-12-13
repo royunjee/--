@@ -33,7 +33,7 @@ PROVIDERS = {
     'openai': {'이름': 'GPT (OpenAI)', 'service': 'shop-openai', 'key': 'OPENAI_API_KEY', 'conn': 'openai'},
     'gemini': {'이름': 'Gemini (Google)', 'service': 'shop-gemini', 'key': 'GEMINI_API_KEY', 'conn': 'gemini'},
 }
-DEFAULTS = {'pc_control': False, 'provider': 'claude', 'claude_model': 'claude-opus-5-5', 'openai_model': 'gpt-4.1', 'gemini_model': 'gemini-2.5-flash',
+DEFAULTS = {'pc_control': False, 'provider': 'gemini', 'claude_model': 'claude-opus-5-5', 'openai_model': 'gpt-4.1', 'gemini_model': 'gemini-2.5-flash',
             'max_steps': 40, 'daily_max': 400, 'canva_template': ''}
 IMG_EXT = ('.jpg', '.jpeg', '.png')
 KEEP_SHOTS = 2          # AI에게 다시 보내는 최근 화면 캡처 수 (비용 절약)

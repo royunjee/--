@@ -57,6 +57,7 @@ body.shop-embedded .ag-msgs{padding:10px}body.shop-embedded .ag-badge{font-size:
     <span class="ag-badge" id="extBadge">크롬 확장 확인 중…</span>
     {% if s.pc_control %}<span class="ag-badge" style="background:#ffedd5;color:#9a3412">🖥 PC 전체 조작 켜짐</span>{% endif %}
     <span class="ag-badge">오늘 AI 호출 {{ st.today }} / {{ st.daily_max }}</span>
+    <button class="ws-btn sm" id="updBtn" type="button" title="GitHub에서 최신 프로그램 받기 (상품·설정·키는 그대로)">⬆ 최신 버전 ({{ app_ver }})</button>
     <span style="flex:1"></span>
     <a class="ws-btn sm" href="#quick">⚡ 토큰 없이 만들기</a>
     <button class="ws-btn sm" onclick="document.getElementById('agSet').classList.toggle('on')">⚙️ AI 설정</button>
@@ -86,6 +87,13 @@ body.shop-embedded .ag-msgs{padding:10px}body.shop-embedded .ag-badge{font-size:
     <button class="ws-btn pri">저장</button>
   </form>
 
+  {% if not st['keys'][st.provider] %}
+  <form method="post" action="/agent/quickkey" style="background:#fef3c7;border:2px solid #f59e0b;border-radius:14px;padding:16px;margin-bottom:14px">
+    <div style="font-size:18px;font-weight:800;color:#92400e;margin-bottom:8px">🔑 AI 키를 여기에 붙여 넣고 [저장]만 누르세요</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input name="key" type="password" autocomplete="off" placeholder="구글 Gemini 키 붙여넣기 (Ctrl+V)" style="flex:1 1 260px;font-size:16px;padding:12px" required>
+      <button class="ws-btn pri" style="font-size:16px;padding:12px 22px">저장</button></div>
+    <div style="font-size:13px;color:#92400e;margin-top:6px">키가 없으면 → <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> 에서 [API 키 만들기] → 복사. 키는 이 컴퓨터에만 저장돼요.</div>
+  </form>{% endif %}
   <div class="ag-wrap">
     <div class="ag-list"><button class="ws-btn pri sm" style="width:100%;justify-content:center" onclick="newChat()">+ 새 작업</button><div id="chatList" style="margin-top:8px"></div></div>
     <div class="ag-chat">
@@ -292,6 +300,14 @@ async function readStream(r, cid, n0) {
   }
 }
 $('#send').onclick = () => send();
+$('#updBtn').onclick = async () => {
+  if (!confirm('최신 프로그램을 받을까요? (상품·설정·키는 그대로예요 · 1~3분)')) return;
+  const b = $('#updBtn'); b.disabled = true;
+  let j = await (await fetch('/api/update', {method: 'POST'})).json();
+  for (let i = 0; i < 300 && j.state === 'run'; i++) { b.textContent = '⏳ ' + j.msg; await new Promise(ok => setTimeout(ok, 2000)); j = await (await fetch('/api/update')).json().catch(() => ({state: 'restart', msg: '다시 켜는 중…'})); }
+  b.textContent = (j.state === 'error' ? '⚠️ ' : '✅ ') + j.msg;
+  if (j.state === 'restart') setTimeout(() => location.reload(), 12000); else b.disabled = false;
+};
 $('#stopBtn').onclick = async () => { await fetch('/api/agent/stop', { method: 'POST' }); addMsg('sys', '■ 멈추기를 눌렀어요. 진행 중인 동작이 끝나는 대로 멈춰요.'); };
 $('#inp').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
 $('#chips').querySelectorAll('button').forEach(b => b.onclick = () => { $('#inp').value = b.textContent; $('#inp').focus(); });

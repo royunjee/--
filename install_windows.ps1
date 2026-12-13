@@ -87,7 +87,7 @@ $run = Join-Path $base 'start_shop.ps1'
 $base = Join-Path $env:USERPROFILE 'ShopAuto'
 Set-Location (Join-Path $base 'app')
 try { Invoke-WebRequest 'http://127.0.0.1:8600' -UseBasicParsing -TimeoutSec 2 | Out-Null; exit } catch {}
-$env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
+$env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:SHOP2_LOOP = '1'
 while ($true) {
   $h = '127.0.0.1'; if (Test-Path (Join-Path $base 'mobile_on')) { $h = '0.0.0.0' }
   Add-Content (Join-Path $base 'logs\site.log') ("{0} 쇼핑몰 서버 시작 {1}:8600" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $h)

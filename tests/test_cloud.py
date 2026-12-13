@@ -158,3 +158,47 @@ def test_edit_video_from_script(tmp_path):
     assert r['ok'], r
     w, h, secs = v.probe(ff, tmp_path / 'out.mp4')
     assert (w, h) == (1080, 1920) and abs(secs - r['seconds']) < 0.6
+
+
+def test_quickkey(server, monkeypatch):  # noqa: F811
+    import requests
+    url, web = server
+    saved = {}
+    import keystore
+    monkeypatch.setattr(keystore, 'save_checked', lambda svc, d: saved.update({svc: d}))
+    monkeypatch.setattr(web.gd, 'list_models', lambda k: {'text': [{'name': 'gemini-9-flash'}, {'name': 'gemini-9-pro'}], 'image': [{'name': 'gemini-9-flash-image'}]})
+    r = requests.post(url + '/agent/quickkey', data={'key': 'AQ.testtesttesttesttesttest'}, allow_redirects=False)
+    assert r.status_code == 303 and 'shop-gemini' in saved
+    c = web.conn()
+    assert web.ag.settings(c)['provider'] == 'gemini' and web.ag.settings(c)['gemini_model'] == 'gemini-9-flash'
+    assert web.gd.get_settings(c)['image_model'] == 'gemini-9-flash-image'
+
+
+def test_update_button(server, monkeypatch, tmp_path):  # noqa: F811
+    import io
+    import subprocess
+    import zipfile
+    import requests
+    url, web = server
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as z:
+        z.writestr('--main/shop2/web.py', '# new')
+        z.writestr('--main/requirements.txt', '')
+        z.writestr('--main/requirements_windows.txt', '')
+        z.writestr('--main/shop2.sqlite3', 'NO')
+        z.writestr('--main/media/x.jpg', 'NO')
+
+    class R:
+        content = buf.getvalue()
+
+        def raise_for_status(self):
+            pass
+    monkeypatch.setattr(requests, 'get', lambda *a, **k: R())
+    monkeypatch.setattr(subprocess, 'run', lambda *a, **k: None)
+    monkeypatch.setattr(web, 'BASE', tmp_path)
+    monkeypatch.delenv('SHOP2_LOOP', raising=False)
+    web._do_update()
+    assert web.UPDATE['state'] == 'done', web.UPDATE
+    assert (tmp_path / 'shop2' / 'web.py').read_text() == '# new'
+    assert not (tmp_path / 'shop2.sqlite3').exists() and not (tmp_path / 'media').exists()
+    monkeypatch.setenv('SHOP_SERVER', '1')
