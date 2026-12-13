@@ -37,7 +37,7 @@
     </div>
     <div class="ws-card"><h3>⚙️ Gemini 설정 <small class="muted">오늘 사용 {{ used }} / {{ s.daily_max }}번</small></h3>
       <label>Gemini API 키 {{ '✅ 저장됨' if has_key else '❌ 없음' }} <small class="muted">(Google AI Studio → Get API key)</small></label>
-      <input id="gdKey" type="password" placeholder="{{ '바꿀 때만 넣으세요' if has_key else 'AIza...' }}" autocomplete="off">
+      <input id="gdKey" type="password" placeholder="{{ '바꿀 때만 넣으세요' if has_key else 'Gemini API 키 (AIza… 또는 AQ.…)' }}" autocomplete="off">
       <div class="gd-btns"><button class="ws-btn sm" id="gdLoad">🔄 최신 모델 불러오기</button><span id="gdMsg" class="muted"></span></div>
       <label>글·기획 모델</label><select id="gdText"><option>{{ s.text_model or '(불러오기를 눌러 주세요)' }}</option></select>
       <label>이미지 모델 <small class="muted">(이름에 image 가 들어간 모델)</small></label><select id="gdImage"><option>{{ s.image_model or '(불러오기를 눌러 주세요)' }}</option></select>
