@@ -45,13 +45,18 @@ if (-not $py) {
     try {
       [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
       $pyurl = if ([Environment]::Is64BitOperatingSystem) { 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' } else { 'https://www.python.org/ftp/python/3.12.8/python-3.12.8.exe' }
-      $inst = Join-Path $env:TEMP 'python-3.12.8-installer.exe'
+      # v120: 설치 창을 두 번 열어도 서로 부딪치지 않게 (다른 창이 설치 중이면 기다림)
+      for ($w = 0; $w -lt 60 -and (Get-Process -Name 'python-3.12.8*' -ErrorAction SilentlyContinue); $w++) { if ($w -eq 0) { Say '   다른 창에서 파이썬을 설치 중이에요 → 끝날 때까지 기다려요…' }; Start-Sleep -Seconds 5 }
+      $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+      $py = Find-Py
+      if ($py) { throw 'done' }
+      $inst = Join-Path $env:TEMP ('python-3.12.8-installer-' + $PID + '.exe')
       Invoke-WebRequest $pyurl -OutFile $inst -UseBasicParsing
       Say '   설치 중이에요 (1~3분)…'
       Start-Process -FilePath $inst -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_launcher=1', 'Include_test=0' -Wait
       $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
       $py = Find-Py
-    } catch { Say ('   내려받기·설치 오류: ' + $_.Exception.Message) }
+    } catch { if ($_.Exception.Message -ne 'done') { Say ('   내려받기·설치 오류: ' + $_.Exception.Message) } }
   }
 }
 if (-not $py) {
