@@ -89,7 +89,7 @@ def open_mode():
         return dict(OPEN_DEFAULT)
 
 
-APP_VERSION = 'v118'
+APP_VERSION = 'v119'
 
 
 def page(name, **kw):
@@ -5342,3 +5342,267 @@ async def video_from_images(request: Request):
 
 ag.HOOKS['make_video'] = make_product_video
 ar.HOOKS['make_video'] = make_product_video
+
+
+# ═══════════════════════════════════════════════ ✨ Gemini 상세페이지 엔진 (v119)
+from . import gemini_detail as gd  # noqa: E402
+
+
+def _gd_key():
+    return GEMINI['key']() or ''
+
+
+def _gd_need(c):
+    """키·모델이 다 있는지. 반환 (key, settings) 또는 오류 문장."""
+    key = _gd_key()
+    s = gd.get_settings(c)
+    if not key:
+        return None, s, 'Gemini API 키가 없어요 → 아래 [⚙️ Gemini 설정]에서 키를 넣어 주세요 (Google AI Studio에서 발급).'
+    if not s['text_model'] or not s['image_model']:
+        return key, s, '사용할 모델을 아직 안 골랐어요 → [⚙️ Gemini 설정]에서 [최신 모델 불러오기]를 눌러 주세요.'
+    return key, s, ''
+
+
+@app.get('/gdetail')
+async def gdetail_home(request: Request):
+    c = conn()
+    s = gd.get_settings(c)
+    return page('gdetail.html', ws_on='/gdetail', projects=gd.list_projects(), prods=db.all_products(c), s=s, has_key=bool(_gd_key()),
+                used=gd.usage_today(c), specs=gd.SPECS, msg=request.query_params.get('msg', ''), pid='')
+
+
+@app.get('/gdetail/p/{pid}')
+async def gdetail_project(pid: str, request: Request):
+    c = conn()
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return back('/gdetail', str(e))
+    return page('gdetail.html', ws_on='/gdetail', projects=[], prods=[], s=gd.get_settings(c), has_key=bool(_gd_key()), used=gd.usage_today(c),
+                specs=gd.SPECS, msg=request.query_params.get('msg', ''), pid=pid, proj=proj)
+
+
+@app.post('/gdetail/new')
+async def gdetail_new(request: Request):
+    f = await request.form()
+    files = []
+    for u in (f.getlist('photos') if hasattr(f, 'getlist') else []):
+        if hasattr(u, 'read'):
+            data = await u.read()
+            if 0 < len(data) <= 25 * 1048576:
+                files.append((u.filename or 'p.jpg', data))
+    pid_ = str(f.get('product_id') or '')
+    p = db.get(conn(), int(pid_)) if pid_.isdigit() else None
+    memo = str(f.get('memo') or '')
+    if p:
+        memo = (memo + '\n' + ' / '.join(f'{k}: {p.get(k)}' for k in ('keyword', 'features', 'material', 'options', 'origin', 'size_table') if p.get(k))).strip()
+        if not files:
+            files = [str(x) for x in _photo_paths(p.get('images') or [])]
+    try:
+        proj = gd.new_project(str(f.get('name') or (p and (p.get('coupang_name') or p.get('keyword'))) or '새 상세페이지'), files, memo, p['id'] if p else None)
+    except ValueError as e:
+        return back('/gdetail', str(e))
+    return back(f"/gdetail/p/{proj['id']}", '사진을 올렸어요. 이제 [✨ 승인하고 만들기]를 누르면 Gemini가 시작해요.')
+
+
+@app.get('/gdetail/api/p/{pid}')
+async def gdetail_get(pid: str):
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 404)
+    return JSONResponse({'proj': proj, 'job': gd.JOBS.get(pid, {})})
+
+
+@app.get('/gdetail/api/models')
+async def gdetail_models():
+    key = _gd_key()
+    if not key:
+        return JSONResponse({'error': 'Gemini API 키를 먼저 넣어 주세요'}, 400)
+    from starlette.concurrency import run_in_threadpool
+    try:
+        m = await run_in_threadpool(lambda: gd.list_models(key))
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({'error': str(e)[:300]}, 400)
+    return JSONResponse(dict(m, suggest=gd.pick_defaults(m)))
+
+
+@app.post('/gdetail/api/settings')
+async def gdetail_settings(request: Request):
+    j = await request.json()
+    c = conn()
+    if str(j.get('key') or '').strip():
+        try:
+            __import__('keystore').save('shop-gemini', {'GEMINI_API_KEY': str(j['key']).strip()})
+            db.log(c, 'INFO', 'gemini_key', 'Gemini 키 저장 (값은 기록 안 함)')
+        except Exception as e:  # noqa: BLE001
+            return JSONResponse({'error': f'키 저장 실패: {e}'}, 400)
+    try:
+        s = gd.save_settings(c, j)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 400)
+    return JSONResponse({'ok': True, 'settings': s, 'has_key': bool(_gd_key())})
+
+
+@app.post('/gdetail/api/p/{pid}/run')
+async def gdetail_run(pid: str, request: Request):
+    """유료 호출. approve=true 가 없으면 예상 횟수만 알려 줘요 (사장님 사전 승인)."""
+    j = await request.json()
+    c = conn()
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 404)
+    what = j.get('what') if j.get('what') in ('plan', 'images', 'all', 'image') else 'all'
+    est = gd.estimate(proj, what)
+    if j.get('approve') is not True:
+        return JSONResponse({'need_approval': True, 'estimate': est})
+    key, s, err = _gd_need(c)
+    if err:
+        return JSONResponse({'error': err}, 400)
+    if what in ('images', 'image') and not proj['sections']:
+        return JSONResponse({'error': '먼저 기획(분석)부터 해 주세요'}, 400)
+    steps = {'plan': [('plan',)], 'images': [('images',)], 'all': [('plan',), ('images',)]}.get(what)
+    if what == 'image':
+        i = int(j.get('i') or 0)
+        if i >= len(proj['sections']) or not proj['sections'][i].get('image'):
+            return JSONResponse({'error': '이미지가 있는 섹션이 아니에요'}, 400)
+        steps = [('image', i, str(j.get('extra') or '')[:500])]
+    try:
+        job = gd.run_job(pid, steps, conn, key, s)
+    except RuntimeError as e:
+        return JSONResponse({'error': str(e)}, 409)
+    db.log(c, 'INFO', 'gdetail', f"Gemini 상세 {what} 승인 실행 (예상 텍스트 {est['text']} · 이미지 {est['image']})")
+    return JSONResponse({'ok': True, 'job': job})
+
+
+@app.post('/gdetail/api/p/{pid}/chat')
+async def gdetail_chat(pid: str, request: Request):
+    j = await request.json()
+    c = conn()
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 404)
+    text = str(j.get('text') or '').strip()
+    if not text:
+        return JSONResponse({'error': '수정할 내용을 적어 주세요'}, 400)
+    if j.get('approve') is not True:
+        return JSONResponse({'need_approval': True, 'estimate': gd.estimate(proj, 'chat')})
+    key, s, err = _gd_need(c)
+    if err:
+        return JSONResponse({'error': err}, 400)
+    from starlette.concurrency import run_in_threadpool
+    try:
+        r = await run_in_threadpool(lambda: gd.chat_edit(conn(), proj, key, s['text_model'], text))
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({'error': str(e)[:300]}, 400)
+    return JSONResponse(dict(r, ok=True))
+
+
+@app.post('/gdetail/api/p/{pid}/section')
+async def gdetail_section(pid: str, request: Request):
+    """직접 고치기 (무료): 글자·이미지 방식·순서·삭제."""
+    j = await request.json()
+    try:
+        proj = gd.load(pid)
+        i = int(j.get('i'))
+        s = proj['sections'][i]
+    except (ValueError, IndexError, TypeError) as e:
+        return JSONResponse({'error': f'섹션을 찾을 수 없어요 ({e})'}, 404)
+    if j.get('delete'):
+        proj['sections'].pop(i)
+    elif j.get('move') in (-1, 1):
+        k = i + j['move']
+        if 0 <= k < len(proj['sections']):
+            proj['sections'][i], proj['sections'][k] = proj['sections'][k], proj['sections'][i]
+    else:
+        from .coupang_std import clean_text as ok
+        if 'title' in j:
+            s['title'] = ok(j['title'])[:24]
+        if 'body' in j:
+            s['body'] = ok(j['body'])[:300]
+        if s.get('image'):
+            if 'prompt' in j:
+                s['image']['prompt'] = str(j['prompt'])[:1200]
+            if j.get('mode') == 'original':
+                s['image']['mode'] = 'original'
+            elif j.get('mode') == 'generate' and s['image'].get('file'):
+                s['image']['mode'] = 'generate'
+            if str(j.get('ref', '')).isdigit():
+                s['image']['ref'] = min(int(j['ref']), len(proj['photos']) - 1)
+    gd.save(proj)
+    return JSONResponse({'ok': True, 'proj': proj})
+
+
+@app.get('/gdetail/preview/{pid}')
+async def gdetail_preview(pid: str, request: Request):
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return PlainTextResponse(str(e), 404)
+    w = 860 if request.query_params.get('platform') == 'naver' else 780
+    return HTMLResponse(gd.page(proj, w))
+
+
+@app.get('/gdetail/f/{pid}/{kind}/{name}')
+async def gdetail_file(pid: str, kind: str, name: str):
+    try:
+        d = gd._pdir(pid)
+    except ValueError:
+        return PlainTextResponse('not found', 404)
+    sub = {'photos': 'photos', 'gen': 'gen', 'coupang': 'out/coupang', 'naver': 'out/naver'}.get(kind)
+    p = d / sub / Path(name).name if sub else None
+    if not p or not p.is_file():
+        return PlainTextResponse('not found', 404)
+    return FileResponse(p, media_type='image/jpeg')
+
+
+@app.post('/gdetail/api/p/{pid}/export')
+async def gdetail_export(pid: str, request: Request):
+    j = await request.json()
+    plat = j.get('platform') if j.get('platform') in gd.SPECS else 'coupang'
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return JSONResponse({'error': str(e)}, 404)
+    if not proj['sections']:
+        return JSONResponse({'error': '먼저 상세를 만들어 주세요'}, 400)
+    from starlette.concurrency import run_in_threadpool
+    try:
+        r = await run_in_threadpool(lambda: gd.export(proj, plat))
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({'error': str(e)[:300]}, 400)
+    r['urls'] = [f'/gdetail/f/{pid}/{plat}/{f}' for f in r['files']]
+    r['zip'] = f'/gdetail/zip/{pid}/{plat}'
+    return JSONResponse(dict(r, ok=True))
+
+
+@app.get('/gdetail/zip/{pid}/{plat}')
+async def gdetail_zip(pid: str, plat: str):
+    from starlette.responses import Response
+    from urllib.parse import quote
+    try:
+        proj = gd.load(pid)
+    except ValueError as e:
+        return PlainTextResponse(str(e), 404)
+    if plat not in gd.SPECS:
+        return PlainTextResponse('not found', 404)
+    data = gd.zip_export(proj, plat)
+    fn = quote(f"{proj['name']}_{gd.SPECS[plat]['name']}_상세.zip")
+    return Response(data, media_type='application/zip', headers={'Content-Disposition': f"attachment; filename*=UTF-8''{fn}"})
+
+
+def gdetail_for_agent(c, product_id, memo=''):
+    """AI 작업 도구: 상품 사진으로 Gemini 상세 작업을 만들어 두기만 해요 (유료 호출은 사장님이 화면에서 승인)."""
+    p = db.get(c, int(product_id))
+    if not p:
+        raise ValueError('상품을 찾을 수 없어요')
+    paths = [str(x) for x in _photo_paths(p.get('images') or [])]
+    memo = (str(memo or '') + '\n' + ' / '.join(f'{k}: {p.get(k)}' for k in ('keyword', 'features', 'material', 'options', 'origin', 'size_table') if p.get(k))).strip()
+    proj = gd.new_project(p.get('coupang_name') or p.get('keyword') or p['sku'], paths, memo, p['id'])
+    return {'ok': True, 'url': f"/gdetail/p/{proj['id']}", 'photos': len(proj['photos']),
+            'note': '작업을 만들어 뒀어요. 유료(Gemini) 호출이라 사장님이 이 주소에서 [✨ 승인하고 만들기]를 눌러야 시작돼요.'}
+
+
+ag.HOOKS['gemini_detail'] = gdetail_for_agent
