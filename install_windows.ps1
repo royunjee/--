@@ -9,7 +9,7 @@ $URL  = 'http://127.0.0.1:8600'
 function Say($t) { Write-Host $t }
 function Up { try { Invoke-WebRequest $URL -UseBasicParsing -TimeoutSec 2 | Out-Null; $true } catch { $false } }
 Say ''
-Say '🛒 쇼핑몰 자동화 (v120) 윈도우 설치를 시작해요. 창을 닫지 마세요.'
+Say '🛒 쇼핑몰 자동화 (v122) 윈도우 설치를 시작해요. 창을 닫지 마세요.'
 Get-ChildItem -Path $src -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
 
 Say '① 파이썬 찾기'
