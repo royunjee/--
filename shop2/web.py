@@ -90,7 +90,7 @@ def open_mode():
         return dict(OPEN_DEFAULT)
 
 
-APP_VERSION = 'v121'
+APP_VERSION = 'v122'
 
 
 def page(name, **kw):
@@ -5518,6 +5518,168 @@ async def auto_shorts_file(folder: str, name: str):
     if not p.is_file() or p.suffix not in ('.mp4', '.txt', '.json'):
         return PlainTextResponse('not found', 404)
     return FileResponse(p, filename=f'{Path(folder).name}_{p.name}')
+
+
+# ═══════════════════════════════════════════════ 😂 웃긴 영상 공장 (v122)
+from . import funnyvideo as fvid  # noqa: E402
+FV_DIR = VDIR / 'funny'
+FV_RUN = {'busy': None}
+
+
+def _fv_ai(c):
+    s = ag.settings(c)
+    return {'name': ag.PROVIDERS[s['provider']]['이름'], 'free': s['provider'] in fvid.FREE_AI,
+            'on': bool(ag._key(s['provider'])) if s['provider'] in fvid.FREE_AI else False}
+
+
+@app.get('/funny-video')
+async def funny_video_page(request: Request):
+    from . import video as _v
+    c = conn()
+    jid = Path(request.query_params.get('job', '')).name
+    job = fvid.load_job(FV_DIR, jid) if jid else None
+    imgs = [f.name for f in fvid.images(FV_DIR, jid)] if job else []
+    info = {}
+    if job and job.get('scenes'):
+        cl = fvid.cuts(job, len(imgs) or len(job['scenes']))
+        sec, note = fvid.cut_seconds(job, len(cl))
+        info = {'cuts': len(cl), 'sec': sec, 'note': note, 'total': sec * len(cl)}
+    return page('funny_video.html', ws_on='/funny-video', job=job, imgs=imgs, info=info, jobs=fvid.jobs(FV_DIR), sizes=fvid.SIZES,
+                req=fvid.request_text(job['topic'], job['n'], job.get('brand', '')) if job else '',
+                prompts=fvid.photo_prompts(job['scenes']) if job else [], plan=fvid.plan_text(job['scenes']) if job else '',
+                ai=_fv_ai(c), music=_music_list(), ffmpeg=bool(_v.find_ffmpeg()), st=fvid.status(FV_DIR, jid) if job else {},
+                busy=FV_RUN['busy'], msg=request.query_params.get('msg', ''))
+
+
+@app.post('/funny-video/new')
+async def funny_video_new(request: Request):
+    from starlette.concurrency import run_in_threadpool
+    f = await request.form()
+    if not str(f.get('topic') or '').strip():
+        return back('/funny-video', '주제를 적어 주세요. (예: 금값 딸기, 왜 이렇게 비쌀까?)')
+    try:
+        job = fvid.new_job(FV_DIR, f.get('topic'), float(f.get('minutes') or 8), f.get('ratio'), f.get('brand'), int(f.get('scenes') or 25))
+    except (TypeError, ValueError):
+        return back('/funny-video', '숫자 칸을 확인해 주세요.')
+    msg = '작업을 만들었어요. ② 장면표를 넣어 주세요.'
+    if f.get('use_ai'):
+        sc, why = await run_in_threadpool(lambda: fvid.make_plan(conn(), job['topic'], job['n'], job['brand']))
+        if sc:
+            job['scenes'] = sc
+            fvid.save_job(FV_DIR, job)
+            msg = f'{why}로 장면 {len(sc)}개를 만들었어요. 고칠 곳이 있으면 ②에서 고쳐 주세요.'
+        else:
+            msg = f'무료 AI로는 못 만들었어요 ({why}).'
+    return back(f"/funny-video?job={job['id']}#step2", msg)
+
+
+@app.post('/funny-video/{jid}/plan')
+async def funny_video_plan(jid: str, request: Request):
+    f = await request.form()
+    job = fvid.load_job(FV_DIR, jid)
+    if not job:
+        return back('/funny-video', '작업을 찾을 수 없어요.')
+    sc = fvid.parse_plan(f.get('plan'))
+    if not sc:
+        return back(f'/funny-video?job={job["id"]}#step2', '장면을 못 읽었어요. "사진:" 줄과 "자막:" 줄이 있는지 확인해 주세요.')
+    job['scenes'] = sc
+    fvid.save_job(FV_DIR, job)
+    return back(f'/funny-video?job={job["id"]}#step3', f'장면 {len(sc)}개 · 자막 {sum(len(s["caps"]) for s in sc)}개를 저장했어요. ③ 사진 주문서를 Gemini에 붙여넣어 주세요.')
+
+
+@app.post('/funny-video/{jid}/images')
+async def funny_video_images(jid: str, request: Request):
+    f = await request.form()
+    job = fvid.load_job(FV_DIR, jid)
+    if not job:
+        return back('/funny-video', '작업을 찾을 수 없어요.')
+    d = FV_DIR / job['id'] / 'img'
+    if f.get('replace'):
+        for old in fvid.images(FV_DIR, job['id']):
+            old.unlink()
+    n0, n = len(fvid.images(FV_DIR, job['id'])), 0
+    for up in f.getlist('files'):
+        name = Path(getattr(up, 'filename', '') or '').name
+        if Path(name).suffix.lower() not in fvid.IMG_EXT:
+            continue
+        data = await up.read()
+        if not data:
+            continue
+        n += 1
+        (d / f'{n0 + n:03d}{Path(name).suffix.lower()}').write_bytes(data)
+    total = len(fvid.images(FV_DIR, job['id']))
+    tip = '' if total >= len(job['scenes']) else f' (장면은 {len(job["scenes"])}개라 모자란 만큼 사진을 돌려 써요)'
+    return back(f'/funny-video?job={job["id"]}#step4', f'사진 {n}장을 올렸어요. 지금 {total}장{tip}.')
+
+
+@app.post('/funny-video/{jid}/settings')
+async def funny_video_settings(jid: str, request: Request):
+    f = await request.form()
+    job = fvid.load_job(FV_DIR, jid)
+    if not job:
+        return back('/funny-video', '작업을 찾을 수 없어요.')
+    try:
+        job['minutes'] = max(1.0, min(float(f.get('minutes') or job['minutes']), 15.0))
+    except (TypeError, ValueError):
+        pass
+    job['brand'] = str(f.get('brand') or '').strip()[:12]
+    job['music'] = Path(str(f.get('music') or '')).name
+    job['blur_mark'] = bool(f.get('blur_mark'))
+    fvid.save_job(FV_DIR, job)
+    return back(f'/funny-video?job={job["id"]}#step4', '저장했어요.')
+
+
+@app.post('/funny-video/{jid}/seo')
+async def funny_video_seo(jid: str):
+    from starlette.concurrency import run_in_threadpool
+    job = fvid.load_job(FV_DIR, jid)
+    if not job or not job.get('scenes'):
+        return back('/funny-video', '장면표를 먼저 넣어 주세요.')
+    s = await run_in_threadpool(lambda: fvid.seo(conn(), job, len(fvid.images(FV_DIR, jid))))
+    job['seo'] = s
+    fvid.save_job(FV_DIR, job)
+    (FV_DIR / job['id'] / '업로드_글.txt').write_text(fvid.seo_text(job, s), encoding='utf-8')
+    return back(f"/funny-video?job={job['id']}#step5", f"업로드 글을 만들었어요 (글: {s['source']}). 키워드 {len(s['longtail'])}개" + (f" · 틈새 {len(s['niche'])}개" if s['niche'] else ''))
+
+
+@app.post('/api/funny-video/{jid}/render')
+async def funny_video_render(jid: str):
+    from . import video as _v
+    job = fvid.load_job(FV_DIR, jid)
+    if not job:
+        return JSONResponse({'ok': False, 'message': '작업을 찾을 수 없어요.'})
+    if FV_RUN['busy']:
+        return JSONResponse({'ok': False, 'message': '다른 영상을 만드는 중이에요. 끝나면 눌러 주세요.'})
+    music = (VDIR / 'music' / job['music']) if job.get('music') else ''
+
+    def work():
+        try:
+            r = fvid.build(FV_DIR, job['id'], _v.find_ffmpeg(), _v.find_font(), music)
+            if not r.get('ok'):
+                fvid._set_status(FV_DIR / job['id'], state='error', message=r.get('message'))
+        except Exception as e:  # noqa: BLE001
+            fvid._set_status(FV_DIR / job['id'], state='error', message=str(e)[:200])
+        finally:
+            FV_RUN['busy'] = None
+
+    FV_RUN['busy'] = job['id']
+    fvid._set_status(FV_DIR / job['id'], state='running', done=0, total=0, step='시작')
+    threading.Thread(target=work, daemon=True).start()
+    return JSONResponse({'ok': True, 'message': '만들기 시작했어요.'})
+
+
+@app.get('/api/funny-video/{jid}/status')
+async def funny_video_status(jid: str):
+    return JSONResponse(fvid.status(FV_DIR, jid))
+
+
+@app.get('/funny-video/file/{jid}/{name}')
+async def funny_video_file(jid: str, name: str):
+    base = FV_DIR / Path(jid).name
+    p = (base / 'img' / Path(name).name) if Path(name).suffix.lower() in fvid.IMG_EXT else base / Path(name).name
+    if not p.is_file() or p.suffix.lower() not in ('.mp4', '.txt', *fvid.IMG_EXT):
+        return PlainTextResponse('not found', 404)
+    return FileResponse(p, filename=f'{Path(jid).name}_{p.name}' if p.suffix == '.mp4' else p.name)
 
 
 @app.on_event('startup')

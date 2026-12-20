@@ -1,0 +1,140 @@
+{% extends 'base.html' %}{% block body %}{% include '_ws.html' %}
+<style>
+.fv-flow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
+.fv-flow span{background:#f1f5f9;border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px}
+.fv-step{border:1px solid #e2e8f0;border-radius:14px;padding:16px;background:#fff;margin-bottom:14px}
+.fv-step h3{margin:0 0 8px}
+.fv-step textarea{width:100%;min-height:220px;font-family:inherit;font-size:14px;border-radius:8px;border:1px solid #cbd5e1;padding:10px}
+.fv-step pre{white-space:pre-wrap;font-family:inherit;font-size:13px;max-height:260px;overflow:auto;background:#f8fafc;border-radius:8px;padding:10px;margin:8px 0}
+.fv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.fv-grid figure{margin:0;font-size:12px;color:#64748b;text-align:center}
+.fv-grid img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#f1f5f9}
+.fv-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.fv-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fv-bar{height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-top:8px}.fv-bar i{display:block;height:100%;background:#ef4444;width:0}
+.fv-ok{color:#166534;font-weight:700}.fv-bad{color:#991b1b;font-weight:700}
+.fv-jobs a{display:inline-block;margin:0 6px 6px 0}
+@media(max-width:900px){.fv-two{grid-template-columns:1fr}}
+</style>
+<div class="ws">{% include '_ws_side.html' %}
+<main class="ws-main">
+  <div class="ws-eyebrow">Video · 0원</div>
+  <div class="ws-title">😂 웃긴 영상 공장</div>
+  <p class="ws-sub">주제 하나로 <b>풍자 자막 + 움직이는 사진</b> 영상을 만들어요. 사진마다 넓게·가까이 컷, 컷마다 10초 이하. 유료 서비스는 쓰지 않아요.</p>
+  <div class="fv-flow"><span>① 주제</span>→<span>② 장면표 (웃긴 자막)</span>→<span>③ Gemini로 사진 만들기 → 올리기</span>→<span>④ 영상 만들기</span>→<span>⑤ 올릴 글·틈새 키워드</span></div>
+  {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
+  {% if not ffmpeg %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">⚠️ 영상 도구(FFmpeg)가 없어요 → 설치 파일을 다시 실행해 주세요.</div>{% endif %}
+
+  {% if jobs %}<div class="fv-jobs" style="margin-bottom:10px"><b>내 작업:</b>
+    {% for j in jobs %}<a class="ws-btn sm {{ 'pri' if job and job.id == j.id }}" href="/funny-video?job={{ j.id }}">{{ '🎬' if j.video else '📝' }} {{ j.topic[:16] }} <small>{{ j.created }}</small></a>{% endfor %}
+    <a class="ws-btn sm" href="/funny-video">＋ 새로 만들기</a></div>{% endif %}
+
+  {% if not job %}
+  <form class="fv-step" method="post" action="/funny-video/new"><h3>① 무엇에 대한 영상인가요?</h3>
+    <label>주제</label><input name="topic" placeholder="예: 금값 딸기, 왜 이렇게 비쌀까?" required>
+    <div class="fv-two">
+      <div><label>영상 길이 (분, 최대 15)</label><input type="number" name="minutes" min="1" max="15" step="0.5" value="8"></div>
+      <div><label>장면 수 (사진 수)</label><input type="number" name="scenes" min="3" max="80" value="25"></div>
+      <div><label>화면</label><select name="ratio">{% for k, v in sizes.items() %}<option value="{{ k }}">{{ v[2] }}</option>{% endfor %}</select></div>
+      <div><label>채널 이름 (오른쪽 위 로고, 비워도 돼요)</label><input name="brand" value="과일쉼표" maxlength="12"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="use_ai" value="1" style="width:auto" {{ 'checked' if ai.free and ai.on }}>
+      무료 AI로 웃긴 장면표 바로 쓰기 — 지금 AI: <b>{{ ai.name }}</b> {{ '✅' if ai.free and ai.on else '(꺼져 있으면 ②에서 Gemini 웹 요청문을 써요)' }}</label>
+    <button class="ws-btn pri" style="margin-top:12px">다음 →</button>
+    <p class="muted" style="margin-top:8px">💡 25장면 × 자막 2개 = 50컷 → 8분이면 컷당 약 9.6초예요.</p>
+  </form>
+  {% else %}
+  <div class="fv-step"><b>{{ job.topic }}</b> · {{ sizes[job.ratio][2] }} · {{ job.minutes }}분 · 장면 {{ job.n }}개 목표</div>
+
+  <div class="fv-step" id="step2"><h3>② 장면표 (사진 설명 + 웃긴 자막)</h3>
+    {% if not job.scenes %}
+    <p>아래 <b>요청문</b>을 복사해서 <a href="https://gemini.google.com/app" target="_blank">Gemini</a>(또는 GPT)에 붙여넣고, 받은 답을 그대로 아래 칸에 붙여넣어 주세요.</p>
+    <pre id="fvReq">{{ req }}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvReq', this)">📋 요청문 복사</button>
+    {% else %}<p class="fv-ok">✅ 장면 {{ job.scenes|length }}개 저장됨 — 웃기지 않은 자막은 여기서 고쳐서 [저장]하면 돼요.</p>{% endif %}
+    <form method="post" action="/funny-video/{{ job.id }}/plan" style="margin-top:10px">
+      <textarea name="plan" placeholder="장면 1&#10;사진: 마트에서 딸기 가격표를 보고 놀란 중년 여성&#10;자막: 가격표 보고 3초간 일시정지&#10;자막: 지갑도 같이 놀랐습니다">{{ plan }}</textarea>
+      <button class="ws-btn pri" style="margin-top:8px">💾 장면표 저장</button>
+    </form>
+  </div>
+
+  {% if job.scenes %}
+  <div class="fv-step" id="step3"><h3>③ 사진 만들기 → 올리기</h3>
+    <p>1. 아래 주문서를 <b>한 줄씩</b> <a href="https://gemini.google.com/app" target="_blank">Gemini</a>에 붙여넣어 사진을 만들어요 (실제 사진처럼 나오게 문장을 넣어 뒀어요).<br>
+       2. 사진마다 ⬇ 내려받기 → 3. 여기서 <b>한 번에 골라서</b> 올려요. <b>파일 이름 순서 = 장면 순서</b>예요.</p>
+    <pre id="fvPr">{% for p in prompts %}{{ p }}
+{% endfor %}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvPr', this)">📋 사진 주문서 전체 복사</button>
+    <form method="post" action="/funny-video/{{ job.id }}/images" enctype="multipart/form-data" class="fv-row">
+      <input type="file" name="files" accept="image/*" multiple required style="max-width:340px">
+      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="replace" value="1" style="width:auto"> 기존 사진 지우고 새로</label>
+      <button class="ws-btn pri">⬆ 사진 올리기</button>
+    </form>
+    <p class="muted">직접 찍은 사진도 돼요. 남의 사진·뉴스 사진·워터마크 있는 사진은 쓰지 마세요.</p>
+    {% if imgs %}<div class="fv-grid">{% for n in imgs %}<figure><img src="/funny-video/file/{{ job.id }}/{{ n }}" loading="lazy"><figcaption>{{ loop.index }}. {{ (job.scenes[loop.index0].photo if loop.index0 < job.scenes|length else '(남는 사진)')[:18] }}</figcaption></figure>{% endfor %}</div>
+    <p class="{{ 'fv-ok' if imgs|length >= job.scenes|length else 'fv-bad' }}" style="margin-top:8px">사진 {{ imgs|length }}장 / 장면 {{ job.scenes|length }}개{{ '' if imgs|length >= job.scenes|length else ' — 모자란 만큼 앞 사진을 돌려 써요' }}</p>{% endif %}
+  </div>
+
+  <div class="fv-step" id="step4"><h3>④ 영상 만들기</h3>
+    <form method="post" action="/funny-video/{{ job.id }}/settings" class="fv-two">
+      <div><label>영상 길이 (분)</label><input type="number" name="minutes" min="1" max="15" step="0.5" value="{{ job.minutes }}"></div>
+      <div><label>채널 이름 (로고)</label><input name="brand" value="{{ job.brand }}" maxlength="12"></div>
+      <div><label>배경음악 (영상 제작실에 올린 것 · 없음 = 자동 작곡)</label><select name="music"><option value="">자동 작곡 (0원)</option>{% for m in music %}<option {{ 'selected' if job.music == m }}>{{ m }}</option>{% endfor %}</select></div>
+      <div><label style="display:flex;gap:6px;align-items:center;margin-top:26px"><input type="checkbox" name="blur_mark" value="1" style="width:auto" {{ 'checked' if job.blur_mark }}> Gemini 별표 자리 흐리게</label></div>
+      <div><button class="ws-btn">💾 설정 저장</button></div>
+    </form>
+    {% if info %}<p style="margin-top:10px">컷 <b>{{ info.cuts }}</b>개 × <b>{{ '%.1f'|format(info.sec) }}</b>초 = 약 <b>{{ (info.total // 60)|int }}분 {{ (info.total % 60)|int }}초</b>{% if info.note %}<br><span class="fv-bad">{{ info.note }}</span>{% endif %}</p>{% endif %}
+    <div class="fv-row"><button class="ws-btn pri" id="fvGo" {{ 'disabled' if not imgs or busy }}>🎬 영상 만들기</button><span id="fvMsg" class="muted">{{ '사진을 먼저 올려 주세요.' if not imgs }}{{ ' 다른 영상을 만드는 중이에요.' if busy and busy != job.id }}</span></div>
+    <div class="fv-bar"><i id="fvBar"></i></div>
+    <div id="fvOut" style="margin-top:12px"></div>
+  </div>
+
+  <div class="fv-step" id="step5"><h3>⑤ 유튜브·인스타·틱톡 올릴 글 + 틈새 키워드</h3>
+    <p class="muted">제목·설명·해시태그·롱테일 키워드를 만들어요. <b>올리기는 직접</b> 해 주세요 (자동 업로드 없음). 검색량 숫자는 네이버 검색광고 API 키가 있을 때만 실제 값으로 보여요.</p>
+    <form method="post" action="/funny-video/{{ job.id }}/seo"><button class="ws-btn pri">📣 {{ '다시 만들기' if job.seo else '업로드 글·키워드 만들기' }}</button></form>
+    {% if job.seo %}{% set s = job.seo %}
+    <p class="muted" style="margin-top:8px">글: {{ s.source }} · 검색량: {{ s.vol_source }}</p>
+    <div class="fv-two" style="margin-top:8px">
+      <div><b>▶ 유튜브 제목 후보</b><pre id="fvYt">{% for t in s.youtube.titles %}{{ t }}
+{% endfor %}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvYt', this)">📋 복사</button>
+        <b style="display:block;margin-top:10px">▶ 유튜브 설명 (목차 포함)</b><pre id="fvYd">{{ s.youtube.desc }}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvYd', this)">📋 복사</button>
+        <b style="display:block;margin-top:10px">▶ 유튜브 태그</b><pre id="fvYg">{{ s.youtube.tags }}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvYg', this)">📋 복사</button></div>
+      <div><b>📸 인스타그램 캡션</b><pre id="fvIg">{{ s.instagram.caption }}
+
+{{ s.instagram.hashtags }}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvIg', this)">📋 복사</button>
+        <b style="display:block;margin-top:10px">🎵 틱톡 캡션</b><pre id="fvTt">{{ s.tiktok.caption }} {{ s.tiktok.hashtags }}</pre><button class="ws-btn sm" type="button" onclick="fvCopy('fvTt', this)">📋 복사</button></div>
+    </div>
+    <b style="display:block;margin-top:14px">🔎 롱테일 키워드 후보</b>
+    <table class="ws-table" style="width:100%;margin-top:6px"><tr><th>키워드</th><th>네이버 월 검색수</th><th>경쟁</th></tr>
+      {% for k in s.longtail %}{% set v = s.volumes.get(k.replace(' ', '')) %}<tr><td>{{ k }}</td><td>{{ '{:,}'.format(v['월 검색수 합계']) if v else '미확인' }}</td><td>{{ v['경쟁정도'] if v else '-' }}</td></tr>{% endfor %}</table>
+    {% if s.niche %}<b style="display:block;margin-top:14px">💎 틈새 키워드 (검색 100~2만 · 경쟁 낮음/중간 — 기준은 가정값)</b>
+      <pre>{% for r in s.niche %}{{ r['키워드'] }} · 월 {{ '{:,}'.format(r['월 검색수 합계']) }} · 경쟁 {{ r['경쟁정도'] }}
+{% endfor %}</pre>{% endif %}
+    <a class="ws-btn" href="/funny-video/file/{{ job.id }}/업로드_글.txt" download style="margin-top:10px">⬇ 업로드 글 전체 (txt)</a>
+    {% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
+</main></div>
+<script>
+function fvCopy(id, b){ navigator.clipboard.writeText(document.getElementById(id).innerText).then(()=>{b.textContent='✅ 복사했어요'; setTimeout(()=>b.textContent='📋 다시 복사',1500);}); }
+{% if job %}
+const JID = '{{ job.id }}';
+function fvShow(s){
+  const m = document.getElementById('fvMsg'), bar = document.getElementById('fvBar'), out = document.getElementById('fvOut'), go = document.getElementById('fvGo');
+  if (!m) return false;
+  if (s.state === 'running'){ m.textContent = '⏳ ' + (s.step||'') + (s.total ? ` ${s.done}/${s.total}` : ''); bar.style.width = (s.total ? 100*s.done/s.total : 3) + '%'; if (go) go.disabled = true; return true; }
+  if (s.state === 'done'){ bar.style.width = '100%'; m.innerHTML = '<span class="fv-ok">✅ ' + s.message + '</span>';
+    const v = '/funny-video/file/' + JID + '/video.mp4?t=' + Date.now();
+    out.innerHTML = `<video src="${v}" controls style="width:100%;max-width:720px;border-radius:10px;background:#000"></video>
+      <div class="fv-row"><a class="ws-btn pri" href="/funny-video/file/${JID}/video.mp4" download>⬇ 영상 내려받기</a><a class="ws-btn" href="/funny-video/file/${JID}/장면표.txt" download>⬇ 장면표(자막)</a></div>`;
+    if (go) { go.disabled = false; go.textContent = '🔁 다시 만들기'; } return false; }
+  if (s.state === 'error'){ m.innerHTML = '<span class="fv-bad">⚠️ ' + (s.message||'실패') + '</span>'; if (go) go.disabled = false; return false; }
+  return false;
+}
+async function fvPoll(){ const s = await (await fetch('/api/funny-video/' + JID + '/status')).json(); if (fvShow(s)) setTimeout(fvPoll, 2000); }
+const go = document.getElementById('fvGo');
+if (go) go.onclick = async () => { go.disabled = true; const j = await (await fetch('/api/funny-video/' + JID + '/render', {method:'POST'})).json();
+  if (!j.ok){ document.getElementById('fvMsg').textContent = '⚠️ ' + j.message; go.disabled = false; return; } setTimeout(fvPoll, 800); };
+fvPoll();
+{% endif %}
+</script>
+{% endblock %}
