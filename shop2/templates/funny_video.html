@@ -22,6 +22,7 @@
   <div class="ws-title">😂 웃긴 영상 공장</div>
   <p class="ws-sub">주제 하나로 <b>풍자 자막 + 움직이는 사진</b> 영상을 만들어요. 사진마다 넓게·가까이 컷, 컷마다 10초 이하. 유료 서비스는 쓰지 않아요.</p>
   <div class="fv-flow"><span>① 주제</span>→<span>② 장면표 (웃긴 자막)</span>→<span>③ Gemini로 사진 만들기 → 올리기</span>→<span>④ 영상 만들기</span>→<span>⑤ 올릴 글·틈새 키워드</span></div>
+  <p class="muted" style="margin:-6px 0 12px">💡 아이디어가 필요하면 아래 <a href="#refs">🔎 참고 영상 찾기</a>로 다른 사이트를 둘러보세요.</p>
   {% if msg %}<div class="ws-note" style="margin-bottom:12px">{{ msg }}</div>{% endif %}
   {% if not ffmpeg %}<div class="ws-note" style="background:#fee2e2;color:#991b1b;margin-bottom:12px">⚠️ 영상 도구(FFmpeg)가 없어요 → 설치 파일을 다시 실행해 주세요.</div>{% endif %}
 
@@ -29,6 +30,11 @@
     {% for j in jobs %}<a class="ws-btn sm {{ 'pri' if job and job.id == j.id }}" href="/funny-video?job={{ j.id }}">{{ '🎬' if j.video else '📝' }} {{ j.topic[:16] }} <small>{{ j.created }}</small></a>{% endfor %}
     <a class="ws-btn sm" href="/funny-video">＋ 새로 만들기</a></div>{% endif %}
 
+  <div class="fv-step" id="refs"><h3>🔎 참고 영상 찾기 (샤오홍수·더우인·빌리빌리·유튜브·틱톡·인스타)</h3>
+    <p class="muted">주제를 중국어로 바꿔 각 사이트 <b>검색 화면</b>을 열어 줘요. 구성·말투·장면 아이디어만 참고하고, 남의 영상은 내려받거나 다시 올리지 마세요. AI 작업 채팅에서 <b>"딸기 웃긴 영상 참고 찾아줘"</b>라고 해도 돼요.</p>
+    <div class="fv-row"><input id="fvRefQ" value="{{ job.topic if job else '' }}" placeholder="예: 딸기 웃긴 영상" style="max-width:360px"><button class="ws-btn pri" type="button" id="fvRefGo">🔎 찾기</button></div>
+    <div id="fvRefOut" style="margin-top:10px"></div>
+  </div>
   {% if not job %}
   <form class="fv-step" method="post" action="/funny-video/new"><h3>① 무엇에 대한 영상인가요?</h3>
     <label>주제</label><input name="topic" placeholder="예: 금값 딸기, 왜 이렇게 비쌀까?" required>
@@ -115,6 +121,15 @@
   {% endif %}
 </main></div>
 <script>
+document.getElementById('fvRefGo').onclick = async () => {
+  const q = document.getElementById('fvRefQ').value.trim(), out = document.getElementById('fvRefOut');
+  if (!q) return; out.textContent = '찾는 중…';
+  const r = await (await fetch('/api/funny-video/refs?topic=' + encodeURIComponent(q))).json();
+  const by = {}; (r.sites || []).forEach(x => (by[x.site] = by[x.site] || []).push(x));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  out.innerHTML = (r.zh ? `<p class="muted">중국어 검색어: <b>${esc(r.zh)}</b></p>` : '') + Object.keys(by).map(s => `<div style="margin:6px 0"><b style="display:inline-block;width:80px">${esc(s)}</b>` +
+    by[s].map(x => `<a class="ws-btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.kw)} ↗</a>`).join(' ') + '</div>').join('') + `<p class="muted">⚠️ ${esc(r.note || '')}</p>`;
+};
 function fvCopy(id, b){ navigator.clipboard.writeText(document.getElementById(id).innerText).then(()=>{b.textContent='✅ 복사했어요'; setTimeout(()=>b.textContent='📋 다시 복사',1500);}); }
 {% if job %}
 const JID = '{{ job.id }}';

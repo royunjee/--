@@ -547,3 +547,69 @@ def seo_text(job, s):
         L += ['', '[틈새 키워드 (네이버 검색 100~2만 · 경쟁 낮음/중간 — 기준은 가정값)]'] + [f"- {r['키워드']}  월 {r['월 검색수 합계']:,} · 경쟁 {r['경쟁정도']}" for r in s['niche']]
     L += ['', f"검색량 출처: {s['vol_source']}", '※ 업로드는 직접 해 주세요 (자동 업로드 기능 없음).']
     return '\n'.join(L)
+
+
+# ─────────────────────────────── 🔎 참고 영상 찾기 (검색 주소만 · 내려받기 없음)
+# 샤오홍수·더우인 등은 '보고 아이디어만' 얻는 용도. 남의 영상을 내려받거나 다시 올리지 않아요.
+ZH = {'딸기': '草莓', '사과': '苹果', '배': '梨', '귤': '橘子', '감귤': '柑橘', '한라봉': '丑橘', '오렌지': '橙子', '포도': '葡萄', '샤인머스캣': '阳光玫瑰',
+      '바나나': '香蕉', '수박': '西瓜', '참외': '香瓜', '복숭아': '桃子', '망고': '芒果', '키위': '猕猴桃', '체리': '车厘子', '블루베리': '蓝莓',
+      '레몬': '柠檬', '감': '柿子', '곶감': '柿饼', '밤': '栗子', '석류': '石榴', '자몽': '西柚', '파인애플': '菠萝', '멜론': '哈密瓜', '두리안': '榴莲', '용과': '火龙果', '아보카도': '牛油果', '과일': '水果',
+      '채소': '蔬菜', '토마토': '番茄', '고구마': '红薯', '감자': '土豆', '요가복': '瑜伽服', '레깅스': '瑜伽裤', '강아지': '狗狗', '고양이': '猫咪',
+      '반려동물': '宠物', '텀블러': '保温杯', '주방': '厨房', '가격': '价格', '금값': '天价', '비싼': '贵', '마트': '超市', '시장': '菜市场', '농장': '农场',
+      '겨울': '冬天', '할인': '打折', '보관': '保存', '고르는': '挑选', '꿀팁': '小技巧'}
+ZH_MOD = {'가격', '금값', '비싼', '마트', '시장', '농장', '겨울', '할인', '보관', '고르는', '꿀팁', '과일'}
+SITES = [('샤오홍수', 'https://www.xiaohongshu.com/search_result?keyword={q}', 'zh'),
+         ('더우인', 'https://www.douyin.com/search/{q}', 'zh'),
+         ('빌리빌리', 'https://search.bilibili.com/all?keyword={q}', 'zh'),
+         ('유튜브', 'https://www.youtube.com/results?search_query={q}', 'ko'),
+         ('틱톡', 'https://www.tiktok.com/search?q={q}', 'ko'),
+         ('인스타그램', 'https://www.instagram.com/explore/tags/{q}/', 'tag')]
+
+
+def zh_word(word, translate=None):
+    """한국어 낱말 → 중국어 (내장 사전 → 없으면 무료 AI 번역 함수가 있을 때만)."""
+    w = str(word or '').strip()
+    if w in ZH:
+        return ZH[w]
+    for k, v in ZH.items():                       # '못난이딸기'처럼 붙은 말
+        if len(k) >= 2 and k in w:
+            return v
+    if translate:
+        try:
+            t = re.sub(r'[^\u4e00-\u9fff]', '', str(translate(w) or ''))[:8]
+            return t or None
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def reference_links(topic, translate=None):
+    """주제 → 사이트별 검색 주소. 반환 {'main', 'zh', 'sites': [{'site', 'kw', 'url'}], 'note'}."""
+    from urllib.parse import quote
+    words = _words(topic) or [str(topic or '').strip()[:10]]
+    main = next((w for w in words if w in ZH and w not in ZH_MOD), None) or next((w for w in words if w not in ZH_MOD), words[0])
+    zh = zh_word(main, translate)
+    mods = [ZH[w] for w in words if w in ('금값', '비싼', '겨울')]
+    ko_q = [f'{main} 웃긴 영상', ' '.join(words[:3]), f'{main} 쇼츠']
+    zh_q = ([f'{mods[0]}{zh}'] if mods else []) + [f'{zh}搞笑', f'{zh}挑选技巧', f'{zh}价格'] if zh else []
+    out = []
+    for site, url, lang in SITES:
+        qs = zh_q if lang == 'zh' else ([re.sub(r'\s+', '', main), re.sub(r'\s+', '', main) + '꿀팁'] if lang == 'tag' else ko_q)
+        for q in list(dict.fromkeys(q for q in qs if q.strip()))[:3]:
+            out.append({'site': site, 'kw': q, 'url': url.format(q=quote(q))})
+    note = '검색 화면만 열어요. 아이디어(구성·말투·장면)만 참고하고, 남의 영상은 내려받거나 다시 올리지 마세요.'
+    if not zh:
+        note += f" ('{main}'의 중국어를 몰라서 중국 사이트는 뺐어요 — 무료 AI를 켜면 번역해요)"
+    return {'main': main, 'zh': zh, 'sites': out, 'note': note}
+
+
+def ai_translator(c):
+    """무료 AI(Ollama·Gemini 키)가 있으면 한→중 번역 함수, 없으면 None."""
+    from . import agent as ag
+    s = ag.settings(c)
+    prov = s.get('provider')
+    if prov not in FREE_AI or not ag._key(prov):
+        return None
+    key, model = ag._key(prov), s.get(prov + '_model')
+    return lambda w: (ag.CALLERS[prov](key, model, '한국어 낱말을 중국 SNS 검색어(简体)로만 답해. 설명 없이 낱말만.',
+                                       [{'role': 'user', 'content': w}], []) or {}).get('text')

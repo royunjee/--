@@ -254,6 +254,8 @@ TOOLS = [
      'parameters': _obj({'product_id': I, 'ratio': S, 'sec': N, 'music': S, 'end_text': S}, ['product_id'])},
     {'name': 'auto_shorts', 'description': '🤖 쇼츠 자동화(0원): 상품 하나(product_id) 또는 자동 선택으로 채널별 글(쇼츠 대본·자막·유튜브 제목·인스타·블로그·스마트스토어·샤오홍수·해시태그)과 자막 쇼츠 MP4를 만들어 폴더에 정리. 무료 AI만 씀, 업로드는 안 함. 매일 예약은 /auto-shorts 화면에서 켬.',
      'parameters': _obj({'product_id': I})},
+    {'name': 'reference_videos', 'description': '🔎 참고 영상 찾기: 주제(예: 딸기 웃긴 영상)를 중국어로 바꿔 샤오홍수·더우인·빌리빌리·유튜브·틱톡·인스타 검색 주소를 돌려줌. 검색 화면만 열고 남의 영상은 내려받지 않음(아이디어 참고용).',
+     'parameters': _obj({'topic': S}, ['topic'])},
     {'name': 'gemini_detail', 'description': '✨ Gemini 상세페이지 엔진: 상품 사진으로 Gemini 상세 작업을 만들어 두고 주소를 돌려줌. Gemini가 사진을 분석(타깃·판매 포인트)→기획→원본을 지킨 실사 연출 이미지→쿠팡(780px)·네이버(860px) 규격 이미지 파일까지 만듦. 유료 호출이라 사장님이 그 주소에서 [승인하고 만들기]를 눌러야 시작됨 — 주소를 알려 주고 기다리세요.',
      'parameters': _obj({'product_id': I, 'memo': dict(S, description='사장님이 알려준 사실 (소재·구성 등)')}, ['product_id'])},
     {'name': 'image_studio', 'description': '🖼 AI 실사 이미지 작업실: 상품 사진을 /gimage 보관함에 넣고 주소를 돌려줌. 거기서 고급 스튜디오·배경 바꾸기·흰 배경·색 바꾸기·각도·모델 착용·라이프스타일·불필요한 것 지우기(유료, 사장님 승인 후) / 해상도 2배·비율 맞추기·한국어 문구(무료). 원본 상품의 형태·봉제선·색·로고를 지키게 함.',
@@ -325,7 +327,7 @@ LABELS = {
     'price_suggestions': '💲 추천 판매가', 'save_concept': '💡 컨셉·문구 저장', 'build_detail': '🛠 프로그램 상세 제작',
     'prepare_canva_images': '🖼 캔바용 사진 준비', 'list_downloads': '📥 다운로드 폴더 확인', 'attach_detail_images': '🎨 캔바 상세 연결',
     'get_detail_files': '📁 상세 파일 찾기', 'coupang_register': '🛒 쿠팡 등록 요청', 'market_register': '🛍 스마트스토어·11번가 등록 요청',
-    'make_video': '🎬 영상 만들기', 'auto_shorts': '🤖 쇼츠 자동화', 'gemini_detail': '✨ Gemini 상세 작업 만들기', 'image_studio': '🖼 이미지 작업실에 사진 넣기', 'photo_detail': '📸 사진으로 상세 자동 제작', 'score_candidate': '📊 소싱 후보 평가', 'list_candidates': '📋 후보 목록', 'make_detail_page': '🧾 쿠팡 기준 상세 제작',
+    'make_video': '🎬 영상 만들기', 'reference_videos': '🔎 참고 영상 찾기', 'auto_shorts': '🤖 쇼츠 자동화', 'gemini_detail': '✨ Gemini 상세 작업 만들기', 'image_studio': '🖼 이미지 작업실에 사진 넣기', 'photo_detail': '📸 사진으로 상세 자동 제작', 'score_candidate': '📊 소싱 후보 평가', 'list_candidates': '📋 후보 목록', 'make_detail_page': '🧾 쿠팡 기준 상세 제작',
     'browser_tabs': '🗂 크롬 탭 목록', 'browser_open': '🌐 크롬 열기', 'browser_navigate': '🌐 이동', 'browser_screenshot': '📸 화면 보기',
     'browser_read': '📖 페이지 읽기', 'browser_click': '🖱 클릭', 'browser_type': '⌨️ 입력', 'browser_key': '⌨️ 키', 'browser_scroll': '↕️ 스크롤',
     'browser_upload': '📤 파일 올리기', 'browser_wait': '⏳ 기다리기', 'browser_close': '✖️ 탭 닫기',
@@ -391,6 +393,8 @@ def system_prompt(c):
 3) 컨셉·문구: 타깃·고민·핵심 장점 3~4개를 '원문에 있는 사실'로만 정해 save_concept.
 4) 상세페이지 (사장님 선택 · 말이 없으면 A):
    ★ "사진만 넣고 상세 만들어줘" / "사진으로 상세": photo_detail (AI가 상품 사진을 보고 장점·문구 → 쿠팡 기준 상세 + 디자인 제작실 15장 자동 구성 주소). 결과의 design_studio 주소를 꼭 알려 준다.
+   ★ "참고 영상 찾아줘" / "샤오홍수·더우인에서 ○○ 웃긴 영상": reference_videos → 사이트별 검색 주소를 목록으로 보여 준다. "열어줘" 하면 browser_open 으로 연다.
+     남의 영상을 내려받기·저장·다시 올리기는 하지 않는다 (저작권). 아이디어(구성·말투)만 참고하고, 영상은 /funny-video(웃긴 영상 공장)에서 내 사진으로 만든다고 안내.
    ★ "영상 만들어줘" / "쇼츠": make_video (상세가 완성됐거나 사진이 있으면 바로). 만든 영상 주소를 알려 준다.
    A. 기준 상세(기본): make_detail_page → 쿠팡 기준·폰트 점검 통과('완성')까지 issues 를 고쳐 다시. 템플릿은 상품 사진이 자동으로 들어간다.
       더 손보고 싶다고 하면 디자인 제작실 주소 /design?product=상품번호 를 알려 준다 (캔바처럼 직접 편집).
@@ -814,6 +818,11 @@ def run_program_tool(c, name, a, ch):
         return HOOKS['image_studio'](c, int(a['product_id']))
     if name == 'gemini_detail':
         return HOOKS['gemini_detail'](c, int(a['product_id']), str(a.get('memo') or ''))
+    if name == 'reference_videos':
+        from . import funnyvideo as fvid
+        r = fvid.reference_links(a.get('topic') or '', fvid.ai_translator(c))
+        r['next'] = '사이트별 주소를 보여 주기 · 영상은 /funny-video 에서 내 사진으로 만들기'
+        return r
     if name == 'auto_shorts':
         out = HOOKS['auto_shorts'](a.get('product_id'))
         return {'results': out, 'note': '결과 화면 /auto-shorts (영상·글 내려받기, 매일 예약 켜기)'}

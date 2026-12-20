@@ -5629,6 +5629,14 @@ async def funny_video_settings(jid: str, request: Request):
     return back(f'/funny-video?job={job["id"]}#step4', '저장했어요.')
 
 
+@app.get('/api/funny-video/refs')
+async def funny_video_refs(topic: str = ''):
+    from starlette.concurrency import run_in_threadpool
+    if not topic.strip():
+        return JSONResponse({'sites': [], 'note': '주제를 적어 주세요.'})
+    return JSONResponse(await run_in_threadpool(lambda: fvid.reference_links(topic, fvid.ai_translator(conn()))))
+
+
 @app.post('/funny-video/{jid}/seo')
 async def funny_video_seo(jid: str):
     from starlette.concurrency import run_in_threadpool

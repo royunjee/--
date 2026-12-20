@@ -208,3 +208,26 @@ def test_seo_naver_niche_and_ai_guard(tmp_path, monkeypatch):
     assert '1위' not in s['instagram']['caption'] and '겨울 딸기 고르는 법' in s['longtail'] and '딸기 99% 할인' not in s['longtail']
     assert [r['키워드'] for r in s['niche']] == ['딸기고르는법', '못난이딸기']   # 경쟁 낮음 먼저, 높음·너무 큰 건 제외
     assert '네이버 검색광고 API' in s['vol_source'] and '월 3,200' in fv.seo_text(_job(tmp_path), s)
+
+
+def test_reference_links_search_pages_only():
+    r = fv.reference_links('금값 딸기, 왜 이렇게 비쌀까?')
+    assert r['main'] == '딸기' and r['zh'] == '草莓'
+    sites = {x['site'] for x in r['sites']}
+    assert {'샤오홍수', '더우인', '빌리빌리', '유튜브', '틱톡', '인스타그램'} <= sites
+    xhs = [x for x in r['sites'] if x['site'] == '샤오홍수']
+    assert xhs[0]['kw'] == '天价草莓' and xhs[0]['url'].startswith('https://www.xiaohongshu.com/search_result?keyword=%E5%A4%A9')
+    assert all(x['url'].startswith('https://') and 'download' not in x['url'] for x in r['sites'])
+    assert '내려받거나' in r['note']
+    r = fv.reference_links('두리언즈 영상')                     # 사전에 없고 AI 없음 → 중국 사이트 빼고 안내
+    assert r['zh'] is None and not any(x['site'] == '더우인' for x in r['sites']) and '중국어를 몰라서' in r['note']
+    r = fv.reference_links('두리언즈 영상', translate=lambda w: '榴莲 (durian)')
+    assert r['zh'] == '榴莲'
+
+
+def test_reference_chat_tool(tmp_path):
+    c = db.connect(tmp_path / 't.sqlite3')
+    names = [t['name'] for t in ag.TOOLS]
+    assert 'reference_videos' in names and ag.LABELS['reference_videos']
+    r = ag.run_program_tool(c, 'reference_videos', {'topic': '딸기 웃긴 영상'}, {})
+    assert r['zh'] == '草莓' and '/funny-video' in r['next']
